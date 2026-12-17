@@ -107,6 +107,10 @@ class MainActivity : Activity() {
 
     private inner class AndroidBridge {
         @JavascriptInterface
+        fun getSupportedAbis(): String = Build.SUPPORTED_ABIS.joinToString(",")
+
+
+        @JavascriptInterface
         fun downloadApk(url: String, fileName: String) {
             runOnUiThread {
                 try {
