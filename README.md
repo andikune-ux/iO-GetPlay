@@ -47,7 +47,7 @@ gradle :app:lintDebug
 APK Debug: `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Sumber katalog
-Katalog menggunakan GitHub Repository Search untuk menemukan repositori publik yang terindikasi sebagai aplikasi Android, lalu memeriksa GitHub Releases untuk APK dan informasi versi. Pencarian merupakan hasil indeks GitHub (bukan pemindaian literal seluruh repositori); jumlah kandidat yang diperiksa per pemuatan dibatasi untuk menjaga penggunaan API. Hasil katalog disimpan lokal selama 15 menit agar tidak menghabiskan batas API saat aplikasi dibuka berulang kali. Ikon rilis diprioritaskan; jika tidak tersedia, avatar pemilik repositori digunakan sebagai fallback.
+Katalog menggunakan GitHub Repository Search untuk menemukan repositori publik yang terindikasi sebagai aplikasi Android, lalu memeriksa GitHub Releases untuk APK dan informasi versi. Pencarian merupakan hasil indeks GitHub (bukan pemindaian literal seluruh repositori); jumlah kandidat yang diperiksa per pemuatan dibatasi untuk menjaga penggunaan API. Untuk repositori Android dengan Gradle, aplikasi membaca applicationId agar dapat membandingkan versi rilis dengan aplikasi yang terpasang di perangkat. Fitur ini menggunakan izin QUERY_ALL_PACKAGES karena katalog perlu memeriksa aplikasi dari berbagai penerbit. Detail aplikasi juga mencoba mengambil tangkapan layar Markdown dari README repositori. Hasil katalog disimpan lokal selama 15 menit agar tidak menghabiskan batas API saat aplikasi dibuka berulang kali. Ikon rilis diprioritaskan; jika tidak tersedia, avatar pemilik repositori digunakan sebagai fallback.
 
 ## Catatan instalasi
 Android dapat meminta izin **Install unknown apps** saat memasang APK yang diunduh. Persetujuan tetap dilakukan melalui pengaturan sistem Android.
