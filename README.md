@@ -1,19 +1,27 @@
 # iO GetPlay
 
-Katalog aplikasi Android berbasis HTML, CSS, dan JavaScript. Data katalog diambil langsung dari repositori publik GitHub milik **andikune-ux**.
+iO GetPlay adalah katalog aplikasi berbasis HTML, CSS, dan JavaScript. Katalog membaca metadata repositori publik milik **andikune-ux** melalui GitHub API dan mengarahkan unduhan ke file rilis aslinya.
 
 ## Fitur
-- Memindai repositori publik pemilik akun.
-- Mengidentifikasi proyek Android dari file APK pada GitHub Releases, topik `android`/`apk`, atau metadata nama/deskripsi.
-- Menampilkan versi rilis, deskripsi, kategori, jumlah bintang, dan file unduhan.
-- Pencarian, filter kategori, detail aplikasi, serta tautan unduhan langsung ke GitHub.
-- Antarmuka responsif bergaya Play Store.
+- Menemukan repositori publik yang teridentifikasi sebagai proyek aplikasi.
+- Memasukkan proyek aplikasi utama yang sudah dikurasi meskipun belum memiliki APK Release.
+- Membaca versi rilis dan daftar aset, termasuk APK, langsung dari GitHub Releases.
+- Pencarian, kategori, detail aplikasi, dan tautan ke repositori sumber.
+- Tampilan responsif bergaya Google Play Store.
+- Deployment otomatis ke branch `gh-pages` setiap ada push ke `main`.
 
 ## Menjalankan
-Buka `index.html` melalui static hosting atau server lokal. GitHub Pages dapat digunakan tanpa backend.
+Buka `index.html` melalui static hosting atau server lokal. Tidak membutuhkan backend.
 
-## Sumber dan batasan
-Aplikasi ini saat ini mengkurasi repositori publik pada akun `andikune-ux`, bukan seluruh GitHub global. GitHub API publik memiliki batas permintaan tanpa autentikasi. Proyek yang tidak mempunyai APK/rilis atau metadata Android yang dikenali tidak akan dimasukkan otomatis.
+## Sumber katalog dan batasan
+Versi saat ini memindai repositori publik milik akun `andikune-ux`, bukan seluruh repositori global GitHub. Identifikasi dilakukan berdasarkan APK pada Releases, topik/metadata Android, dan daftar proyek aplikasi yang telah dikurasi. Repositori yang tidak dapat diidentifikasi sebagai aplikasi dapat tidak muncul.
 
-## Deploy GitHub Pages
-Di repository Settings → Pages, pilih **Deploy from a branch**, branch `main`, folder `/ (root)`. Setelah disimpan, situs tersedia pada URL Pages repository.
+GitHub API publik memiliki batas permintaan tanpa autentikasi. Jika batas tercapai, muat ulang katalog setelah beberapa saat.
+
+## Mengaktifkan GitHub Pages (satu kali)
+1. Buka **Settings → Pages** pada repository.
+2. Pada **Build and deployment**, pilih **Deploy from a branch**.
+3. Pilih branch **gh-pages** dan folder **/(root)**, lalu tekan **Save**.
+4. Website tersedia di: https://andikune-ux.github.io/iO-GetPlay/
+
+Workflow `.github/workflows/pages.yml` menerbitkan isi branch `main` ke `gh-pages` secara otomatis. Jangan mengedit branch `gh-pages` secara manual karena akan ditimpa deployment berikutnya.
