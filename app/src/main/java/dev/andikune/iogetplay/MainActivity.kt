@@ -137,6 +137,20 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun launchInstalledApp(packageName: String) {
+            if (!packageName.matches(Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$"))) return
+            runOnUiThread {
+                try {
+                    val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+                    if (launchIntent != null) startActivity(launchIntent)
+                    else Toast.makeText(this@MainActivity, "Aplikasi tidak dapat dibuka.", Toast.LENGTH_SHORT).show()
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Aplikasi tidak dapat dibuka.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun openExternal(url: String) {
             runOnUiThread { this@MainActivity.openExternal(url) }
         }
