@@ -1,27 +1,28 @@
 # iO GetPlay
 
-iO GetPlay adalah katalog aplikasi berbasis HTML, CSS, dan JavaScript. Katalog membaca metadata repositori publik milik **andikune-ux** melalui GitHub API dan mengarahkan unduhan ke file rilis aslinya.
+iO GetPlay adalah **aplikasi Android** dengan antarmuka HTML, CSS, dan JavaScript yang berjalan di WebView lokal. Kotlin menangani integrasi Android, termasuk pengunduhan APK dan membuka proses instalasi sistem.
+
+## Teknologi
+- HTML, CSS, JavaScript untuk seluruh antarmuka katalog.
+- Kotlin + Android WebView untuk aplikasi Android.
+- AndroidX WebKit WebViewAssetLoader untuk memuat aset lokal dengan origin aman.
+- GitHub REST API untuk katalog repositori publik, metadata, dan GitHub Releases.
+- Android DownloadManager untuk unduhan APK; instalasi tetap melalui konfirmasi sistem Android.
 
 ## Fitur
-- Menemukan repositori publik yang teridentifikasi sebagai proyek aplikasi.
-- Memasukkan proyek aplikasi utama yang sudah dikurasi meskipun belum memiliki APK Release.
-- Membaca versi rilis dan daftar aset, termasuk APK, langsung dari GitHub Releases.
-- Pencarian, kategori, detail aplikasi, dan tautan ke repositori sumber.
-- Tampilan responsif bergaya Google Play Store.
-- Deployment otomatis ke branch `gh-pages` setiap ada push ke `main`.
+- Katalog aplikasi Android, pencarian, kategori, dan halaman detail.
+- Informasi versi rilis, ukuran APK, dan daftar aset rilis.
+- Unduh APK melalui DownloadManager dan lanjutkan ke installer Android.
+- Target minimum Android 6.0 (API 23).
+- Build APK Debug otomatis melalui GitHub Actions.
 
-## Menjalankan
-Buka `index.html` melalui static hosting atau server lokal. Tidak membutuhkan backend.
+## Sumber katalog
+Versi ini mengambil repositori publik dari akun **andikune-ux**. Ini belum merupakan pencarian seluruh GitHub secara global. GitHub API publik memiliki batas permintaan; bila batas tercapai, coba muat ulang setelah beberapa saat.
 
-## Sumber katalog dan batasan
-Versi saat ini memindai repositori publik milik akun `andikune-ux`, bukan seluruh repositori global GitHub. Identifikasi dilakukan berdasarkan APK pada Releases, topik/metadata Android, dan daftar proyek aplikasi yang telah dikurasi. Repositori yang tidak dapat diidentifikasi sebagai aplikasi dapat tidak muncul.
+## Build
+Jalankan `gradle assembleDebug` dengan JDK 17 dan Android SDK. APK debug dihasilkan di `app/build/outputs/apk/debug/app-debug.apk`.
 
-GitHub API publik memiliki batas permintaan tanpa autentikasi. Jika batas tercapai, muat ulang katalog setelah beberapa saat.
+Workflow `.github/workflows/android.yml` menjalankan pemeriksaan dan mengunggah APK Debug sebagai artifact Actions.
 
-## Mengaktifkan GitHub Pages (satu kali)
-1. Buka **Settings → Pages** pada repository.
-2. Pada **Build and deployment**, pilih **Deploy from a branch**.
-3. Pilih branch **gh-pages** dan folder **/(root)**, lalu tekan **Save**.
-4. Website tersedia di: https://andikune-ux.github.io/iO-GetPlay/
-
-Workflow `.github/workflows/pages.yml` menerbitkan isi branch `main` ke `gh-pages` secara otomatis. Jangan mengedit branch `gh-pages` secara manual karena akan ditimpa deployment berikutnya.
+## Catatan instalasi
+Saat pertama memasang APK yang diunduh, Android dapat meminta izin **Install unknown apps** untuk iO GetPlay. Persetujuan dilakukan melalui pengaturan sistem Android. iO GetPlay tidak melewati atau menonaktifkan perlindungan instalasi Android.
