@@ -45,7 +45,7 @@ class MainActivity : Activity() {
                             runOnUiThread {
                                 completedInstallQueue.addLast(uri)
                                 if (pendingInstallUri == null) {
-                                    pendingInstallUri = completedInstallQueue.removeFirstOrNull()
+                                    pendingInstallUri = completedInstallQueue.pollFirst()
                                     installDownloadedApk()
                                 }
                             }
