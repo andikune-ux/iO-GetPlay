@@ -11,6 +11,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import org.json.JSONObject
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -29,6 +30,7 @@ class MainActivity : Activity() {
     private val completedInstallQueue = ArrayDeque<Uri>()
     private var pendingInstallUri: Uri? = null
     private var receiverRegistered = false
+    private var activityResumed = false
 
     private val downloadReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -44,7 +46,7 @@ class MainActivity : Activity() {
                         downloadManager.getUriForDownloadedFile(id)?.let { uri ->
                             runOnUiThread {
                                 completedInstallQueue.addLast(uri)
-                                if (pendingInstallUri == null) {
+                                if (pendingInstallUri == null && activityResumed) {
                                     pendingInstallUri = completedInstallQueue.pollFirst()
                                     installDownloadedApk()
                                 }
@@ -99,6 +101,21 @@ class MainActivity : Activity() {
         registerDownloadReceiver()
     }
 
+    override fun onResume() {
+        super.onResume()
+        activityResumed = true
+        if (pendingInstallUri == null && completedInstallQueue.isNotEmpty()) {
+            pendingInstallUri = completedInstallQueue.pollFirst()
+            installDownloadedApk()
+        }
+        webView.post { webView.evaluateJavascript("if(window.iOGetPlayRefreshDownloads)window.iOGetPlayRefreshDownloads();", null) }
+    }
+
+    override fun onPause() {
+        activityResumed = false
+        super.onPause()
+    }
+
     private fun registerDownloadReceiver() {
         val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
         ContextCompat.registerReceiver(this, downloadReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
@@ -111,28 +128,64 @@ class MainActivity : Activity() {
 
 
         @JavascriptInterface
-        fun downloadApk(url: String, fileName: String) {
+        fun downloadApk(url: String, fileName: String): Long {
+            return try {
+                val uri = Uri.parse(url)
+                val host = uri.host.orEmpty()
+                if (uri.scheme != "https" || !(host == "github.com" || host.endsWith(".githubusercontent.com"))) {
+                    runOnUiThread { Toast.makeText(this@MainActivity, "Sumber unduhan tidak diizinkan.", Toast.LENGTH_LONG).show() }
+                    return -1L
+                }
+                val safeName = fileName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(120).ifBlank { "aplikasi.apk" }
+                val request = DownloadManager.Request(uri)
+                    .setTitle(safeName)
+                    .setDescription("Mengunduh melalui iO GetPlay")
+                    .setMimeType(if (safeName.endsWith(".apk", true)) "application/vnd.android.package-archive" else "application/octet-stream")
+                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                    .setAllowedOverMetered(true)
+                    .setAllowedOverRoaming(false)
+                    .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "iO GetPlay/$safeName")
+                val id = downloadManager.enqueue(request)
+                activeDownloadIds.add(id)
+                runOnUiThread { Toast.makeText(this@MainActivity, "Unduhan dimulai dan tetap berjalan di latar belakang.", Toast.LENGTH_SHORT).show() }
+                id
+            } catch (e: Exception) {
+                runOnUiThread { Toast.makeText(this@MainActivity, "Tidak dapat memulai unduhan: " + (e.message ?: "kesalahan"), Toast.LENGTH_LONG).show() }
+                -1L
+            }
+        }
+
+        @JavascriptInterface
+        fun getDownloadStatus(id: Long): String {
+            return try {
+                val cursor = downloadManager.query(DownloadManager.Query().setFilterById(id))
+                cursor?.use {
+                    if (!it.moveToFirst()) return JSONObject().put("id", id).put("status", 16).put("reason", "Unduhan tidak ditemukan").toString()
+                    val status = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                    val downloaded = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                    val total = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+                    val reason = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
+                    val progress = if (total > 0) (downloaded * 100L / total).toInt() else 0
+                    JSONObject().put("id", id).put("status", status).put("downloaded", downloaded)
+                        .put("total", total).put("progress", progress).put("reason", reason).toString()
+                } ?: JSONObject().put("id", id).put("status", 16).put("reason", "Status tidak tersedia").toString()
+            } catch (e: Exception) {
+                JSONObject().put("id", id).put("status", 16).put("reason", e.message ?: "Kesalahan").toString()
+            }
+        }
+
+        @JavascriptInterface
+        fun installDownloadedApk(id: Long) {
             runOnUiThread {
-                try {
-                    val uri = Uri.parse(url)
-                    val host = uri.host.orEmpty()
-                    if (uri.scheme != "https" || !(host == "github.com" || host.endsWith(".githubusercontent.com"))) {
-                        Toast.makeText(this@MainActivity, "Sumber unduhan tidak diizinkan.", Toast.LENGTH_LONG).show()
-                        return@runOnUiThread
+                val uri = downloadManager.getUriForDownloadedFile(id)
+                if (uri == null) {
+                    Toast.makeText(this@MainActivity, "File APK belum siap dipasang.", Toast.LENGTH_SHORT).show()
+                } else {
+                    completedInstallQueue.addLast(uri)
+                    if (pendingInstallUri == null && activityResumed) {
+                        pendingInstallUri = completedInstallQueue.pollFirst()
+                        installDownloadedApk()
                     }
-                    val safeName = fileName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(120).ifBlank { "aplikasi.apk" }
-                    val request = DownloadManager.Request(uri)
-                        .setTitle(safeName)
-                        .setDescription("Mengunduh melalui iO GetPlay")
-                        .setMimeType(if (safeName.endsWith(".apk", true)) "application/vnd.android.package-archive" else "application/octet-stream")
-                        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                        .setAllowedOverMetered(true)
-                        .setAllowedOverRoaming(false)
-                        .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "iO GetPlay/$safeName")
-                    activeDownloadIds.add(downloadManager.enqueue(request))
-                    Toast.makeText(this@MainActivity, "Unduhan dimulai. Lihat notifikasi untuk progres.", Toast.LENGTH_LONG).show()
-                } catch (e: Exception) {
-                    Toast.makeText(this@MainActivity, "Tidak dapat memulai unduhan: " + (e.message ?: "kesalahan"), Toast.LENGTH_LONG).show()
                 }
             }
         }
