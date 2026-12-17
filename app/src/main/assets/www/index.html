@@ -16,6 +16,7 @@
 <body>
   <header class="topbar">
     <a class="brand" href="#" aria-label="iO GetPlay beranda"><span class="brand-mark">iO</span><span>GetPlay</span></a>
+    <button class="icon-button theme-button" id="themeButton" aria-label="Ganti tema" title="Ganti tema">◐</button>
     <button class="icon-button profile-button" id="profileButton" aria-label="Profil GitHub" title="Repositori publik milik andikune-ux">
       <img src="https://github.com/andikune-ux.png" alt="GitHub">
     </button>
@@ -31,8 +32,9 @@
       <div class="hero-art" aria-hidden="true"><span class="hero-orbit orbit-one"></span><span class="hero-orbit orbit-two"></span><span class="hero-phone">iO</span><span class="hero-spark">✦</span></div>
     </section>
 
-    <label class="search-box" for="searchInput"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg><input id="searchInput" type="search" placeholder="Cari aplikasi..." autocomplete="off"><button id="clearSearch" class="clear-search" aria-label="Hapus pencarian" hidden>×</button></label>
+    <label class="search-box" for="searchInput"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg><input id="searchInput" type="search" list="searchHistory" placeholder="Cari aplikasi..." autocomplete="off"><datalist id="searchHistory"></datalist><button id="clearSearch" class="clear-search" aria-label="Hapus pencarian" hidden>×</button></label>
 
+    <div class="catalog-controls"><label for="sortSelect">Urutkan</label><select id="sortSelect"><option value="updated">Terbaru diperbarui</option><option value="name">Nama A–Z</option><option value="stars">Paling populer</option><option value="size">Ukuran APK terkecil</option></select></div>
     <nav class="chips" id="categoryChips" aria-label="Kategori">
       <button class="chip active" data-category="Semua">Untuk Anda</button>
       <button class="chip" data-category="Tools">Tools</button>
@@ -67,6 +69,7 @@
   <nav class="bottom-nav" aria-label="Navigasi utama">
     <button class="nav-item selected" id="homeNav"><span class="nav-icon">⌂</span><span>Beranda</span></button>
     <button class="nav-item" id="gamesNav"><span class="nav-icon">▦</span><span>Kategori</span></button>
+    <button class="nav-item" id="favoriteNav"><span class="nav-icon">♡</span><span>Favorit</span></button>
     <button class="nav-item" id="updatesNav"><span class="nav-icon">↓</span><span>Update</span></button>
   </nav>
   <aside id="downloadPanel" class="download-panel" hidden><div class="download-panel-title"><strong>Unduhan</strong><span>Berjalan di latar belakang</span></div><div id="downloadList"></div></aside>
