@@ -50,8 +50,8 @@
     $("appCount").textContent="Memuat…";
     try{
       let repos=[]; for(let page=1;page<=3;page++){ const batch=await api("/users/"+OWNER+"/repos?type=public&sort=updated&per_page=100&page="+page); repos.push(...batch); if(batch.length<100) break; }
-      const hints=/android|\\bapk\\b|\\bapp(s)?\\b|mobile|cloud|camera|gallery|tool|download|player|media|stream|vaira|nsio|io-|iocam|iocloud/i;
-      const candidates=repos.filter(r=>!r.fork && !r.archived && (r.has_downloads || hints.test([r.name,r.description,...(r.topics||[])].join(" "))));
+      const hints=/android|apk|app|mobile|cloud|camera|gallery|tool|download|player|media|stream|vaira|nsio|io-|iocam|iocloud|memecio|masjid|robot|keyboard|controll|kiosk|invitation|rental|authenticator/i;
+      const candidates=repos.filter(r=>!r.fork && !r.archived && hints.test([r.name,r.description,...(r.topics||[])].join(" ")));
       const inspected=[];
       for(let i=0;i<candidates.length;i+=4){ const batch=await Promise.all(candidates.slice(i,i+4).map(inspectRepo)); inspected.push(...batch); }
       state.apps=inspected.filter(Boolean).sort((a,b)=>new Date(b.updated)-new Date(a.updated));
