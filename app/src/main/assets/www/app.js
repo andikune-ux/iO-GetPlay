@@ -39,7 +39,9 @@
     const installedRaw=packageName&&window.AndroidBridge?.getInstalledAppVersion?AndroidBridge.getInstalledAppVersion(packageName):"";
     const installedVersion=installedRaw.split("|")[0]||"";
     const screenshots=await fetchScreenshots(repo);
-    const apk=assets.filter(a=>/\.apk$/i.test(a.name)).sort((a,b)=>{const score=n=>(/universal|all/i.test(n)?4:/arm64/i.test(n)?3:/armeabi/i.test(n)?2:1);return score(b.name)-score(a.name);})[0]||null;
+    const supportedAbis=window.AndroidBridge?.getSupportedAbis?AndroidBridge.getSupportedAbis().split(","):[];
+    const apkCandidates=assets.filter(a=>/\\.apk$/i.test(a.name));
+    const apk=apkCandidates.sort((a,b)=>{const score=n=>{const v=n.toLowerCase();if(/universal|all/.test(v))return 100;for(let i=0;i<supportedAbis.length;i++){const abi=supportedAbis[i].toLowerCase();if(v.includes(abi))return 90-i*10;if(abi==="arm64-v8a"&&/arm64|aarch64/.test(v))return 85-i*10;if(abi==="armeabi-v7a"&&/armeabi|armv7/.test(v))return 75-i*10;}return /arm64|aarch64/.test(v)?40:/armeabi|armv7/.test(v)?30:10;};return score(b.name)-score(a.name);})[0]||null;
     const icon=assets.find(a=>/^(?:icon|logo)(?:[-_.][^/]*)?\.(png|webp|jpg|jpeg)$/i.test(a.name))||null;
     const appIcon=await findOriginalIcon(repo,icon?.browser_download_url||"");
     return{id:repo.id,name:repo.name,owner,packageName,installedVersion,screenshots,description:repo.description||"Aplikasi Android dari repositori publik GitHub.",url:repo.html_url,updated:repo.updated_at,stars:repo.stargazers_count||0,category:categoryFor(repo),topics:repo.topics||[],release,releases:releases.filter(r=>!r.draft),version:release?.tag_name||"Belum dirilis",versionCode:release?.tag_name||"",published:release?.published_at||repo.updated_at,apk,assets,icon:appIcon};
