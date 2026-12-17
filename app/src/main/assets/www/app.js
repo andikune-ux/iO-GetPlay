@@ -12,7 +12,22 @@
   const safe=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const fallbackIcon=name=>"data:image/svg+xml;charset=UTF-8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="23" fill="#176b49"/><text x="50" y="61" text-anchor="middle" font-family="Arial" font-size="34" font-weight="bold" fill="white">'+String(name||"iO").slice(0,2)+'</text></svg>');
   function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove("show"),2600);}
-  async function api(path){const r=await fetch(API+path,{headers:{Accept:"application/vnd.github+json"}});if(!r.ok){if(r.status===403)throw new Error("Batas API GitHub tercapai. Coba lagi beberapa saat.");if(r.status===404)throw new Error("Data GitHub tidak ditemukan.");throw new Error("GitHub API "+r.status);}return r.json();}
+  const API_CACHE_PREFIX="iogetplay.github-api.v2:";
+  async function api(path){
+    const key=API_CACHE_PREFIX+path;let cached=null;
+    try{cached=JSON.parse(localStorage.getItem(key)||"null");}catch(_){}
+    if(cached&&cached.data&&Date.now()-cached.savedAt<6*60*60*1000)return cached.data;
+    const response=await fetch(API+path,{headers:{Accept:"application/vnd.github+json"}});
+    if(!response.ok){
+      if(cached&&cached.data&&(response.status===403||response.status===429)){toast("Kuota GitHub sedang terbatas. Menggunakan data tersimpan.");return cached.data;}
+      if(response.status===403||response.status===429)throw new Error("Batas API GitHub tercapai. Katalog akan mencoba data cadangan; coba lagi setelah kuota pulih.");
+      if(response.status===404)throw new Error("Data GitHub tidak ditemukan.");
+      throw new Error("GitHub API "+response.status);
+    }
+    const data=await response.json();
+    try{const serialized=JSON.stringify(data);if(serialized.length<350000)localStorage.setItem(key,JSON.stringify({savedAt:Date.now(),data}));}catch(_){}
+    return data;
+  }
   function categoryFor(repo){const t=[repo.name,repo.description,...(repo.topics||[])].join(" ").toLowerCase();if(/media|video|music|camera|gallery|stream|player/.test(t))return"Media";if(/tool|utility|download|device|system|network|cloud/.test(t))return"Tools";if(/office|note|task|productivity|manager|editor/.test(t))return"Produktivitas";return"Lainnya";}
   const KNOWN=new Set(["nsio","io-tools-dev14","vaira-ai","iocam","iocloud","robot-asisten-io","keyboard-io","iocontroll-tv","io-invitation-studio","memecioapp","masjid.io","rental-io","kiosk---io","h-p-i-o","masjid-by-hercules"]);
   function looksLikeApp(repo,releases){const assets=(releases||[]).flatMap(r=>r.assets||[]);const hasApk=assets.some(a=>/\.apk$/i.test(a.name));const topics=(repo.topics||[]).join(" ").toLowerCase();const text=[repo.name,repo.description].join(" ").toLowerCase();return hasApk||/android|apk/.test(topics)||KNOWN.has(repo.name.toLowerCase())||/(android|app|mobile)/.test(text);}
@@ -33,13 +48,9 @@
     const branch=repo.default_branch||"main";
     const base="https://raw.githubusercontent.com/"+encodeURIComponent(repo.owner.login)+"/"+encodeURIComponent(repo.name)+"/"+encodeURIComponent(branch)+"/";
     const preferred=["app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp","app/src/main/res/mipmap-xxxhdpi/ic_launcher.png","app/src/main/res/mipmap-xxhdpi/ic_launcher.webp","app/src/main/res/mipmap-xxhdpi/ic_launcher.png","app/src/main/res/mipmap-xhdpi/ic_launcher.webp","app/src/main/res/mipmap-xhdpi/ic_launcher.png","app/src/main/res/drawable-nodpi/ic_launcher.png","app/src/main/res/drawable/ic_launcher.png","assets/icon.webp","assets/icon.png","assets/logo.png","icon.png"];
-    try{
-      const tree=await api("/repos/"+encodeURIComponent(repo.owner.login)+"/"+encodeURIComponent(repo.name)+"/git/trees/"+encodeURIComponent(branch)+"?recursive=1");
-      const paths=(tree.tree||[]).filter(x=>x.type==="blob"&&/\.(png|webp|jpg|jpeg)$/i.test(x.path)).map(x=>x.path);
-      const matches=paths.filter(p=>/(^|\/)ic_launcher(_round)?\.(png|webp)$/i.test(p)||/(^|\/)(app[-_ ]?)?icon\.(png|webp|jpg|jpeg)$/i.test(p)||/(^|\/)logo\.(png|webp)$/i.test(p));
-      const ordered=[...preferred.filter(p=>matches.includes(p)),...matches.filter(p=>!preferred.includes(p)).sort((a,b)=>((b.includes("mipmap-xxxhdpi")?4:b.includes("mipmap-xxhdpi")?3:b.includes("mipmap-xhdpi")?2:1)-(a.includes("mipmap-xxxhdpi")?4:a.includes("mipmap-xxhdpi")?3:a.includes("mipmap-xhdpi")?2:1)))];
-      if(ordered.length)return base+ordered[0].split("/").map(encodeURIComponent).join("/");
-    }catch(_){}
+    for(const path of preferred){
+      try{const candidate=base+path.split("/").map(encodeURIComponent).join("/");const response=await fetch(candidate,{method:"HEAD"});if(response.ok)return candidate;}catch(_){}
+    }
     try{const shots=await fetchScreenshots(repo);const iconShot=shots.find(src=>/(^|[/_-])(app[-_ ]?)?icon|logo/i.test(src.split(/[?#]/)[0].split("/").pop()||""));if(iconShot)return iconShot;}catch(_){}
     return fallbackIcon(repo.name);
   }
@@ -72,7 +83,7 @@
       const candidates=publicRepos.filter(r=>!r.fork&&!r.archived&&!r.private&&r.owner?.login?.toLowerCase()===OWNER.toLowerCase()&&(hints.test([r.name,r.description,...(r.topics||[])].join(" "))||((r.language==="Kotlin"||r.language==="Java")&&(r.topics||[]).includes("android"))));
       state.catalogCandidates=candidates;state.catalogOffset=0;state.repoPage=1;state.hasMoreRepos=publicRepos.length===100;
       const inspected=[];
-      const firstBatch=candidates.slice(0,28);state.catalogOffset=firstBatch.length;
+      const firstBatch=candidates.slice(0,16);state.catalogOffset=firstBatch.length;
       for(let i=0;i<firstBatch.length;i+=4)inspected.push(...await Promise.all(firstBatch.slice(i,i+4).map(inspect)));
       state.apps=inspected.filter(Boolean).sort((a,b)=>new Date(b.updated)-new Date(a.updated));
       try{localStorage.setItem("iogetplay.catalog.owner-public.v2",JSON.stringify({savedAt:Date.now(),apps:state.apps}));}catch(_){}
