@@ -36,6 +36,7 @@
       const inspected=[];
       for(let i=0;i<candidates.length;i+=4)inspected.push(...await Promise.all(candidates.slice(i,i+4).map(inspect)));
       state.apps=inspected.filter(Boolean).sort((a,b)=>new Date(b.updated)-new Date(a.updated));
+      try{localStorage.setItem("iogetplay.catalog",JSON.stringify({savedAt:Date.now(),apps:state.apps}));}catch(_){}
       render();renderUpdates();
       if(!state.apps.length)$("appGrid").innerHTML='<div class="empty-state">Belum ada aplikasi Android yang cocok ditemukan di GitHub.</div>';
     }catch(e){
