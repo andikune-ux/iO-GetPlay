@@ -18,8 +18,15 @@
   async function findOriginalIcon(repo,releaseIcon){
     if(releaseIcon)return releaseIcon;
     const branch=repo.default_branch||"main";
-    const paths=["app/src/main/res/mipmap-xxxhdpi/ic_launcher.png","app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp","app/src/main/res/mipmap-xxhdpi/ic_launcher.png","app/src/main/res/drawable/ic_launcher.png","assets/icon.png","icon.png"];
-    for(const path of paths){try{const url="https://raw.githubusercontent.com/"+encodeURIComponent(repo.owner.login)+"/"+encodeURIComponent(repo.name)+"/"+encodeURIComponent(branch)+"/"+path;const response=await fetch(url,{method:"HEAD"});if(response.ok&&/^image\//i.test(response.headers.get("content-type")||""))return url;}catch(_){}}
+    const base="https://raw.githubusercontent.com/"+encodeURIComponent(repo.owner.login)+"/"+encodeURIComponent(repo.name)+"/"+encodeURIComponent(branch)+"/";
+    const preferred=["app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp","app/src/main/res/mipmap-xxxhdpi/ic_launcher.png","app/src/main/res/mipmap-xxhdpi/ic_launcher.webp","app/src/main/res/mipmap-xxhdpi/ic_launcher.png","app/src/main/res/mipmap-xhdpi/ic_launcher.webp","app/src/main/res/mipmap-xhdpi/ic_launcher.png","app/src/main/res/drawable-nodpi/ic_launcher.png","app/src/main/res/drawable/ic_launcher.png","assets/icon.webp","assets/icon.png","assets/logo.png","icon.png"];
+    try{
+      const tree=await api("/repos/"+encodeURIComponent(repo.owner.login)+"/"+encodeURIComponent(repo.name)+"/git/trees/"+encodeURIComponent(branch)+"?recursive=1");
+      const paths=(tree.tree||[]).filter(x=>x.type==="blob"&&/\\.(png|webp|jpg|jpeg)$/i.test(x.path)).map(x=>x.path);
+      const matches=paths.filter(p=>/(^|\\/)ic_launcher(_round)?\\.(png|webp)$/i.test(p)||/(^|\\/)(app[-_ ]?)?icon\\.(png|webp|jpg|jpeg)$/i.test(p)||/(^|\\/)logo\\.(png|webp)$/i.test(p));
+      const ordered=[...preferred.filter(p=>matches.includes(p)),...matches.filter(p=>!preferred.includes(p)).sort((a,b)=>((b.includes("mipmap-xxxhdpi")?4:b.includes("mipmap-xxhdpi")?3:b.includes("mipmap-xhdpi")?2:1)-(a.includes("mipmap-xxxhdpi")?4:a.includes("mipmap-xxhdpi")?3:a.includes("mipmap-xhdpi")?2:1)))];
+      if(ordered.length)return base+ordered[0].split("/").map(encodeURIComponent).join("/");
+    }catch(_){}
     try{const shots=await fetchScreenshots(repo);const iconShot=shots.find(src=>/(^|[/_-])(app[-_ ]?)?icon|logo/i.test(src.split(/[?#]/)[0].split("/").pop()||""));if(iconShot)return iconShot;}catch(_){}
     return fallbackIcon(repo.name);
   }
@@ -32,7 +39,7 @@
     const installedRaw=packageName&&window.AndroidBridge?.getInstalledAppVersion?AndroidBridge.getInstalledAppVersion(packageName):"";
     const installedVersion=installedRaw.split("|")[0]||"";
     const screenshots=await fetchScreenshots(repo);
-    const apk=assets.find(a=>/\.apk$/i.test(a.name))||null;
+    const apk=assets.filter(a=>/\.apk$/i.test(a.name)).sort((a,b)=>{const score=n=>(/universal|all/i.test(n)?4:/arm64/i.test(n)?3:/armeabi/i.test(n)?2:1);return score(b.name)-score(a.name);})[0]||null;
     const icon=assets.find(a=>/^(?:icon|logo)(?:[-_.][^/]*)?\.(png|webp|jpg|jpeg)$/i.test(a.name))||null;
     const appIcon=await findOriginalIcon(repo,icon?.browser_download_url||"");
     return{id:repo.id,name:repo.name,owner,packageName,installedVersion,screenshots,description:repo.description||"Aplikasi Android dari repositori publik GitHub.",url:repo.html_url,updated:repo.updated_at,stars:repo.stargazers_count||0,category:categoryFor(repo),topics:repo.topics||[],release,releases:releases.filter(r=>!r.draft),version:release?.tag_name||"Belum dirilis",versionCode:release?.tag_name||"",published:release?.published_at||repo.updated_at,apk,assets,icon:appIcon};
