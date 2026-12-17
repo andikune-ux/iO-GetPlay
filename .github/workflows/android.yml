@@ -108,3 +108,33 @@ jobs:
             app/build/reports/lint-results-debug.txt
           if-no-files-found: ignore
           retention-days: 30
+
+  web-ui-check:
+    name: Validasi HTML dan JavaScript UI
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout kode
+        uses: actions/checkout@v4
+      - name: Siapkan Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Periksa sintaks JavaScript
+        run: node --check app/src/main/assets/www/app.js
+      - name: Periksa elemen UI wajib
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const html = fs.readFileSync('app/src/main/assets/www/index.html', 'utf8');
+          const js = fs.readFileSync('app/src/main/assets/www/app.js', 'utf8');
+          const required = ['homeView', 'detailView', 'updatesView', 'updatesGrid', 'refreshUpdates', 'appGrid'];
+          const missing = required.filter(id => !html.includes('id="' + id + '"'));
+          if (missing.length) throw new Error('Elemen HTML tidak ditemukan: ' + missing.join(', '));
+          for (const id of ['updatesView', 'updatesGrid', 'refreshUpdates']) {
+            if (!js.includes(' $("' + id + '")') && !js.includes('$("' + id + '")')) {
+              throw new Error('UI JavaScript belum mengakses elemen: ' + id);
+            }
+          }
+          console.log('Validasi UI berhasil.');
+          NODE
