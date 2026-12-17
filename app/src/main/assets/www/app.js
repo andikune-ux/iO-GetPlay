@@ -3,7 +3,7 @@
   "use strict";
   const OWNER="andikune-ux", API="https://api.github.com";
   const $=id=>document.getElementById(id);
-  const state={apps:[],filtered:[],category:"Semua",query:"",visible:12,loading:false,previousView:"home",catalogCandidates:[],catalogOffset:0,repoPage:1,hasMoreRepos:false,downloads:[],favorites:new Set(JSON.parse(localStorage.getItem("iogetplay.favorites.v1")||"[]").map(String)),sort:"updated"};
+  const state={apps:[],filtered:[],category:"Semua",query:"",visible:12,loading:false,previousView:"home",catalogCandidates:[],catalogOffset:0,repoPage:1,hasMoreRepos:false,downloads:[],favorites:new Set((()=>{try{return JSON.parse(localStorage.getItem("iogetplay.favorites.v1")||"[]").map(String)}catch(_){return []}})()),sort:"updated"};
   const SEARCH_KEY="iogetplay.search-history.v1";
   function saveFavorites(){try{localStorage.setItem("iogetplay.favorites.v1",JSON.stringify([...state.favorites]));}catch(_){}}
   function toggleFavorite(id){const key=String(id);if(state.favorites.has(key))state.favorites.delete(key);else state.favorites.add(key);saveFavorites();render();toast(state.favorites.has(key)?"Ditambahkan ke favorit":"Dihapus dari favorit");}
@@ -53,7 +53,8 @@
   }
   async function loadCatalog(force=false){
     if(state.loading)return;
-    if(!force){try{const cached=JSON.parse(localStorage.getItem("iogetplay.catalog.owner-public.v2")||"null");if(cached&&Array.isArray(cached.apps)&&Date.now()-cached.savedAt<900000){state.apps=cached.apps;render();renderUpdates();return;}}catch(_){}}
+    let staleCache=null;
+    if(!force){try{const cached=JSON.parse(localStorage.getItem("iogetplay.catalog.owner-public.v2")||"null");staleCache=cached;if(cached&&Array.isArray(cached.apps)&&Date.now()-cached.savedAt<900000){state.apps=cached.apps;render();renderUpdates();return;}}catch(_){}}
     state.loading=true;
     $("appGrid").innerHTML='<div class="loading-state"><span class="loader"></span><p>Memuat aplikasi publik milik andikune-ux…</p></div>';
     $("appCount").textContent="Memuat katalog aplikasi Anda…";
@@ -70,8 +71,8 @@
       render();renderUpdates();
       if(!state.apps.length)$("appGrid").innerHTML='<div class="empty-state">Belum ada aplikasi Android yang cocok ditemukan di GitHub.</div>';
     }catch(e){
-      $("appGrid").innerHTML='<div class="empty-state">Katalog GitHub tidak dapat dimuat.<br>'+safe(e.message)+'<br><br><button class="load-more" onclick="location.reload()">Coba lagi</button></div>';
-      $("appCount").textContent="Tidak tersedia";
+      if(staleCache&&Array.isArray(staleCache.apps)&&staleCache.apps.length){state.apps=staleCache.apps;render();renderUpdates();toast("GitHub sedang bermasalah. Menampilkan katalog tersimpan.");}
+      else{$("appGrid").innerHTML='<div class="empty-state">Katalog GitHub tidak dapat dimuat.<br>'+safe(e.message)+'<br><br><button class="load-more" onclick="location.reload()">Coba lagi</button></div>';$("appCount").textContent="Tidak tersedia";}
     }finally{state.loading=false;}
   }
   function render(){const q=state.query.trim().toLowerCase();state.filtered=state.apps.filter(a=>(state.category==="Semua"|| (state.category==="Favorit"?state.favorites.has(String(a.id)):a.category===state.category))&&(!q||[a.name,a.description,a.category,...a.topics].join(" ").toLowerCase().includes(q)));state.filtered.sort((a,b)=>state.sort==="name"?a.name.localeCompare(b.name):state.sort==="stars"?b.stars-a.stars:state.sort==="size"?(a.apk?.size||Infinity)-(b.apk?.size||Infinity):new Date(b.updated)-new Date(a.updated));$("appCount").textContent=state.filtered.length+" aplikasi";$("listHeading").textContent=state.query?"Hasil pencarian":state.category==="Semua"?"Aplikasi untuk Anda":state.category;const featured=state.filtered[0]||state.apps[0];$("featured").className="featured-card";$("featured").innerHTML=featured?'<img class="featured-icon" src="'+safe(featured.icon)+'" onerror="this.src=\''+fallbackIcon(featured.name)+'\'" alt=""><div class="featured-info"><p class="eyebrow">PILIHAN KATALOG</p><h3>'+safe(featured.name)+'</h3><p>'+safe(featured.description)+'</p><button class="featured-open" data-open="'+featured.id+'">Lihat aplikasi</button></div>':'<div class="featured-info"><h3>Selamat datang di iO GetPlay</h3><p>Katalog aplikasi Android dari GitHub.</p></div>';const shown=state.filtered.slice(0,state.visible);$("appGrid").innerHTML=shown.length?shown.map(a=>'<button class="app-card" data-open="'+a.id+'"><img class="app-icon" src="'+safe(a.icon)+'" onerror="this.src=\''+fallbackIcon(a.name)+'\'" alt=""><span class="app-meta"><span class="app-name">'+safe(a.name)+'</span><span class="app-description">'+safe(a.description)+'</span><span class="app-sub">'+safe(a.category)+' · '+safe(a.version)+'</span><span class="install-state">'+safe(installedLabel(a))+'</span></span></button>').join(""):'<div class="empty-state">Tidak ada aplikasi yang cocok.</div>';$("loadMore").hidden=state.filtered.length<=state.visible&&state.catalogOffset>=state.catalogCandidates.length&&!state.hasMoreRepos;}
