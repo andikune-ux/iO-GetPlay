@@ -261,6 +261,36 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun getInstalledApps(): String {
+            return try {
+                val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                val activities = if (Build.VERSION.SDK_INT >= 33) {
+                    packageManager.queryIntentActivities(launcherIntent, PackageManager.ResolveInfoFlags.of(0L))
+                } else {
+                    @Suppress("DEPRECATION")
+                    packageManager.queryIntentActivities(launcherIntent, 0)
+                }
+                val packages = activities.mapNotNull { it.activityInfo?.packageName }.distinct()
+                val result = org.json.JSONArray()
+                packages.forEach { packageName ->
+                    try {
+                        @Suppress("DEPRECATION")
+                        val info = if (Build.VERSION.SDK_INT >= 33) {
+                            packageManager.getPackageInfo(packageName, PackageManager.PackageInfoFlags.of(0L))
+                        } else {
+                            packageManager.getPackageInfo(packageName, 0)
+                        }
+                        val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else info.versionCode.toLong()
+                        result.put(JSONObject().put("packageName", packageName)
+                            .put("versionName", info.versionName ?: "")
+                            .put("versionCode", code))
+                    } catch (_: Exception) { }
+                }
+                result.toString()
+            } catch (_: Exception) { "[]" }
+        }
+
+        @JavascriptInterface
         fun getInstalledAppVersion(packageName: String): String {
             if (!packageName.matches(Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$"))) return ""
             return try {
