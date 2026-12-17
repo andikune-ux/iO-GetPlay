@@ -223,6 +223,22 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun shareText(value: String) {
+            val text = value.take(4000)
+            runOnUiThread {
+                try {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, text)
+                    }
+                    startActivity(Intent.createChooser(send, "Bagikan aplikasi"))
+                } catch (_: Exception) {
+                    Toast.makeText(this@MainActivity, "Tidak dapat membuka menu berbagi.", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun openExternal(url: String) {
             runOnUiThread { this@MainActivity.openExternal(url) }
         }
