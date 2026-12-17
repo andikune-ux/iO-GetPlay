@@ -172,11 +172,16 @@ class MainActivity : Activity() {
                     val total = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
                     val reason = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
                     val expected = getSharedPreferences("downloads", MODE_PRIVATE).getString("sha256_$id", null)
-                    var actual: String? = null
-                    var checksumValid: Boolean? = null
-                    if (status == DownloadManager.STATUS_SUCCESSFUL && !expected.isNullOrBlank()) {
+                    val prefs = getSharedPreferences("downloads", MODE_PRIVATE)
+                    var actual: String? = prefs.getString("sha256_actual_$id", null)
+                    var checksumValid: Boolean? = if (prefs.contains("sha256_valid_$id")) prefs.getBoolean("sha256_valid_$id", false) else null
+                    if (status == DownloadManager.STATUS_SUCCESSFUL && !expected.isNullOrBlank() && actual == null) {
                         actual = calculateSha256(id)
-                        checksumValid = actual?.equals(expected, ignoreCase = true)
+                        if (actual != null) {
+                            checksumValid = actual.equals(expected, ignoreCase = true)
+                            prefs.edit().putString("sha256_actual_$id", actual)
+                                .putBoolean("sha256_valid_$id", checksumValid).apply()
+                        }
                     }
                     val progress = if (total > 0) (downloaded * 100L / total).toInt() else 0
                     JSONObject().put("id", id).put("status", status).put("downloaded", downloaded)
