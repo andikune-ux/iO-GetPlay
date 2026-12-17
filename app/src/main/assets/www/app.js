@@ -40,9 +40,11 @@
       const unique=new Map();
       results.flatMap(r=>r.items||[]).forEach(r=>{if(!r.fork&&!r.archived)unique.set(r.full_name.toLowerCase(),r);});
       const hints=/android|apk|app|mobile|cloud|camera|gallery|tool|download|player|media|stream|vaira|nsio|io-|iocam|iocloud|memecio|masjid|robot|keyboard|controll|kiosk|invitation|rental|authenticator/i;
-      const candidates=[...unique.values()].filter(r=>hints.test([r.name,r.description,...(r.topics||[])].join(" "))).slice(0,28);
+      const candidates=[...unique.values()].filter(r=>hints.test([r.name,r.description,...(r.topics||[])].join(" ")));
+      state.catalogCandidates=candidates;state.catalogOffset=0;
       const inspected=[];
-      for(let i=0;i<candidates.length;i+=4)inspected.push(...await Promise.all(candidates.slice(i,i+4).map(inspect)));
+      const firstBatch=candidates.slice(0,28);state.catalogOffset=firstBatch.length;
+      for(let i=0;i<firstBatch.length;i+=4)inspected.push(...await Promise.all(firstBatch.slice(i,i+4).map(inspect)));
       state.apps=inspected.filter(Boolean).sort((a,b)=>new Date(b.updated)-new Date(a.updated));
       try{localStorage.setItem("iogetplay.catalog",JSON.stringify({savedAt:Date.now(),apps:state.apps}));}catch(_){}
       render();renderUpdates();
