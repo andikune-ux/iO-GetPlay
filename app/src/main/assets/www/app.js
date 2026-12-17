@@ -96,7 +96,7 @@
       const status=Number(d.status),done=status===8,failed=status===16,paused=status===4,percent=Math.max(0,Math.min(100,Number(d.progress)||0));
       const label=done?"Selesai":failed?"Gagal · kode "+(d.reason||"—"):paused?"Dijeda · coba lagi":status===2?"Mengunduh":status===1?"Menunggu":"Memeriksa status";
       const checksum=d.checksumValid===true?" · SHA-256 cocok":d.checksumValid===false?" · SHA-256 TIDAK cocok":d.checksumExpected?" · Memeriksa SHA-256":"";
-      const action=failed?'<button data-retry="'+d.id+'">Coba lagi</button>':paused?'<button data-retry="'+d.id+'">Lanjutkan</button>':done?'<button data-install="'+d.id+'">Pasang</button>':'<button data-cancel="'+d.id+'">Batalkan</button>';
+      const action=failed?'<button data-retry="'+d.id+'">Coba lagi</button>':paused?'<button data-retry="'+d.id+'">Lanjutkan</button>':done&&d.checksumValid===false?'<span class="checksum-failed">Checksum tidak cocok</span>':done&&d.checksumExpected&&!d.checksumValid?'<span>Memverifikasi…</span>':done?'<button data-install="'+d.id+'">Pasang</button>':'<button data-cancel="'+d.id+'">Batalkan</button>';
       return '<article class="download-item"><div class="download-item-head"><strong>'+safe(d.name)+'</strong><span>'+label+'</span></div><div class="download-progress"><span class="'+(d.total>0?"":"indeterminate")+'" style="width:'+(d.total>0?percent:28)+'%"></span></div><div class="download-item-foot"><small>'+formatBytes(d.downloaded||0)+' / '+(d.total>0?formatBytes(d.total):"—")+' · '+percent+'%'+checksum+'</small><div>'+action+'<button class="download-dismiss" data-dismiss="'+d.id+'" aria-label="Hapus">×</button></div></div></article>';
     }).join("");
   }
@@ -107,7 +107,7 @@
   }
   $("downloadList")?.addEventListener("click",e=>{
     const retry=e.target.closest("[data-retry]");if(retry){const d=state.downloads.find(x=>String(x.id)===retry.dataset.retry);if(d){AndroidBridge?.removeDownload?.(Number(d.id));state.downloads=state.downloads.filter(x=>Number(x.id)!==Number(d.id));saveDownloads();renderDownloads();downloadAsset(d.url,d.name,d.expectedDigest||"");}return;}
-    const install=e.target.closest("[data-install]");if(install){AndroidBridge?.installDownloadedApk?.(Number(install.dataset.install));return;}
+    const install=e.target.closest("[data-install]");if(install){const item=state.downloads.find(x=>Number(x.id)===Number(install.dataset.install));if(item?.checksumValid===false){toast("APK ditolak: checksum SHA-256 tidak cocok.");return;}if(item?.checksumExpected&&!item?.checksumValid){toast("Tunggu verifikasi SHA-256 selesai.");return;}AndroidBridge?.installDownloadedApk?.(Number(install.dataset.install));return;}
     const cancel=e.target.closest("[data-cancel]");if(cancel){const id=Number(cancel.dataset.cancel);AndroidBridge?.removeDownload?.(id);state.downloads=state.downloads.filter(x=>Number(x.id)!==id);saveDownloads();renderDownloads();return;}
     const dismiss=e.target.closest("[data-dismiss]");if(dismiss){const id=Number(dismiss.dataset.dismiss);state.downloads=state.downloads.filter(x=>Number(x.id)!==id);saveDownloads();renderDownloads();}
   });
