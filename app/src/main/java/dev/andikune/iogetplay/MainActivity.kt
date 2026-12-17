@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import org.json.JSONObject
+import java.security.MessageDigest
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -128,7 +129,7 @@ class MainActivity : Activity() {
 
 
         @JavascriptInterface
-        fun downloadApk(url: String, fileName: String): Long {
+        fun downloadApk(url: String, fileName: String, expectedDigest: String): Long {
             return try {
                 val uri = Uri.parse(url)
                 val host = uri.host.orEmpty()
@@ -146,6 +147,11 @@ class MainActivity : Activity() {
                     .setAllowedOverRoaming(false)
                     .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "iO GetPlay/$safeName")
                 val id = downloadManager.enqueue(request)
+                if (expectedDigest.startsWith("sha256:", true)) {
+                    getSharedPreferences("downloads", MODE_PRIVATE).edit()
+                        .putString("sha256_$id", expectedDigest.substringAfter(":").trim().lowercase())
+                        .apply()
+                }
                 activeDownloadIds.add(id)
                 runOnUiThread { Toast.makeText(this@MainActivity, "Unduhan dimulai dan tetap berjalan di latar belakang.", Toast.LENGTH_SHORT).show() }
                 id
@@ -165,13 +171,39 @@ class MainActivity : Activity() {
                     val downloaded = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
                     val total = it.getLong(it.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
                     val reason = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
+                    val expected = getSharedPreferences("downloads", MODE_PRIVATE).getString("sha256_$id", null)
+                    var actual: String? = null
+                    var checksumValid: Boolean? = null
+                    if (status == DownloadManager.STATUS_SUCCESSFUL && !expected.isNullOrBlank()) {
+                        actual = calculateSha256(id)
+                        checksumValid = actual?.equals(expected, ignoreCase = true)
+                    }
                     val progress = if (total > 0) (downloaded * 100L / total).toInt() else 0
                     JSONObject().put("id", id).put("status", status).put("downloaded", downloaded)
-                        .put("total", total).put("progress", progress).put("reason", reason).toString()
+                        .put("total", total).put("progress", progress).put("reason", reason)
+                        .put("checksumExpected", expected ?: JSONObject.NULL)
+                        .put("sha256", actual ?: JSONObject.NULL)
+                        .put("checksumValid", checksumValid ?: JSONObject.NULL).toString()
                 } ?: JSONObject().put("id", id).put("status", 16).put("reason", "Status tidak tersedia").toString()
             } catch (e: Exception) {
                 JSONObject().put("id", id).put("status", 16).put("reason", e.message ?: "Kesalahan").toString()
             }
+        }
+
+        private fun calculateSha256(id: Long): String? {
+            return try {
+                val uri = downloadManager.getUriForDownloadedFile(id) ?: return null
+                val digest = MessageDigest.getInstance("SHA-256")
+                contentResolver.openInputStream(uri)?.use { input ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        digest.update(buffer, 0, count)
+                    }
+                } ?: return null
+                digest.digest().joinToString("") { "%02x".format(it) }
+            } catch (_: Exception) { null }
         }
 
         @JavascriptInterface
