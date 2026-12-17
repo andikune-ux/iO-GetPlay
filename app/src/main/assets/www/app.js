@@ -22,8 +22,8 @@
     const preferred=["app/src/main/res/mipmap-xxxhdpi/ic_launcher.webp","app/src/main/res/mipmap-xxxhdpi/ic_launcher.png","app/src/main/res/mipmap-xxhdpi/ic_launcher.webp","app/src/main/res/mipmap-xxhdpi/ic_launcher.png","app/src/main/res/mipmap-xhdpi/ic_launcher.webp","app/src/main/res/mipmap-xhdpi/ic_launcher.png","app/src/main/res/drawable-nodpi/ic_launcher.png","app/src/main/res/drawable/ic_launcher.png","assets/icon.webp","assets/icon.png","assets/logo.png","icon.png"];
     try{
       const tree=await api("/repos/"+encodeURIComponent(repo.owner.login)+"/"+encodeURIComponent(repo.name)+"/git/trees/"+encodeURIComponent(branch)+"?recursive=1");
-      const paths=(tree.tree||[]).filter(x=>x.type==="blob"&&/\\.(png|webp|jpg|jpeg)$/i.test(x.path)).map(x=>x.path);
-      const matches=paths.filter(p=>/(^|\\/)ic_launcher(_round)?\\.(png|webp)$/i.test(p)||/(^|\\/)(app[-_ ]?)?icon\\.(png|webp|jpg|jpeg)$/i.test(p)||/(^|\\/)logo\\.(png|webp)$/i.test(p));
+      const paths=(tree.tree||[]).filter(x=>x.type==="blob"&&/\.(png|webp|jpg|jpeg)$/i.test(x.path)).map(x=>x.path);
+      const matches=paths.filter(p=>/(^|\/)ic_launcher(_round)?\.(png|webp)$/i.test(p)||/(^|\/)(app[-_ ]?)?icon\.(png|webp|jpg|jpeg)$/i.test(p)||/(^|\/)logo\.(png|webp)$/i.test(p));
       const ordered=[...preferred.filter(p=>matches.includes(p)),...matches.filter(p=>!preferred.includes(p)).sort((a,b)=>((b.includes("mipmap-xxxhdpi")?4:b.includes("mipmap-xxhdpi")?3:b.includes("mipmap-xhdpi")?2:1)-(a.includes("mipmap-xxxhdpi")?4:a.includes("mipmap-xxhdpi")?3:a.includes("mipmap-xhdpi")?2:1)))];
       if(ordered.length)return base+ordered[0].split("/").map(encodeURIComponent).join("/");
     }catch(_){}
