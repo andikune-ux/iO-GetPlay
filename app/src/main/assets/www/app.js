@@ -30,15 +30,15 @@
   }
   async function loadCatalog(force=false){
     if(state.loading)return;
-    if(!force){try{const cached=JSON.parse(localStorage.getItem("iogetplay.catalog")||"null");if(cached&&Array.isArray(cached.apps)&&Date.now()-cached.savedAt<900000){state.apps=cached.apps;render();renderUpdates();return;}}catch(_){}}
+    if(!force){try{const cached=JSON.parse(localStorage.getItem("iogetplay.catalog.owner-public.v2")||"null");if(cached&&Array.isArray(cached.apps)&&Date.now()-cached.savedAt<900000){state.apps=cached.apps;render();renderUpdates();return;}}catch(_){}}
     state.loading=true;
-    $("appGrid").innerHTML='<div class="loading-state"><span class="loader"></span><p>Mencari aplikasi Android di GitHub…</p></div>';
-    $("appCount").textContent="Memuat katalog global…";
+    $("appGrid").innerHTML='<div class="loading-state"><span class="loader"></span><p>Memuat aplikasi publik milik andikune-ux…</p></div>';
+    $("appCount").textContent="Memuat katalog aplikasi Anda…";
     try{
-      const queries=["android apk in:name,description,readme","topic:android app in:name,description"];
+      const queries=["android apk in:name,description,readme user:"+OWNER,"topic:android app in:name,description user:"+OWNER];
       const results=await Promise.all(queries.map(q=>api("/search/repositories?q="+encodeURIComponent(q)+"&sort=updated&order=desc&per_page=100")));
       const unique=new Map();
-      results.flatMap(r=>r.items||[]).forEach(r=>{if(!r.fork&&!r.archived)unique.set(r.full_name.toLowerCase(),r);});
+      results.flatMap(r=>r.items||[]).forEach(r=>{if(!r.fork&&!r.archived&&!r.private&&r.owner?.login?.toLowerCase()===OWNER.toLowerCase())unique.set(r.full_name.toLowerCase(),r);});
       const hints=/android|apk|app|mobile|cloud|camera|gallery|tool|download|player|media|stream|vaira|nsio|io-|iocam|iocloud|memecio|masjid|robot|keyboard|controll|kiosk|invitation|rental|authenticator/i;
       const candidates=[...unique.values()].filter(r=>hints.test([r.name,r.description,...(r.topics||[])].join(" ")));
       state.catalogCandidates=candidates;state.catalogOffset=0;
@@ -46,7 +46,7 @@
       const firstBatch=candidates.slice(0,28);state.catalogOffset=firstBatch.length;
       for(let i=0;i<firstBatch.length;i+=4)inspected.push(...await Promise.all(firstBatch.slice(i,i+4).map(inspect)));
       state.apps=inspected.filter(Boolean).sort((a,b)=>new Date(b.updated)-new Date(a.updated));
-      try{localStorage.setItem("iogetplay.catalog",JSON.stringify({savedAt:Date.now(),apps:state.apps}));}catch(_){}
+      try{localStorage.setItem("iogetplay.catalog.owner-public.v2",JSON.stringify({savedAt:Date.now(),apps:state.apps}));}catch(_){}
       render();renderUpdates();
       if(!state.apps.length)$("appGrid").innerHTML='<div class="empty-state">Belum ada aplikasi Android yang cocok ditemukan di GitHub.</div>';
     }catch(e){
@@ -68,7 +68,7 @@
   $("clearSearch").addEventListener("click",()=>{$("searchInput").value="";state.query="";$("clearSearch").hidden=true;render();});
   $("categoryChips").addEventListener("click",e=>{const b=e.target.closest("[data-category]");if(!b)return;state.category=b.dataset.category;state.visible=12;document.querySelectorAll(".chip").forEach(x=>x.classList.toggle("active",x===b));render();});
   $("refreshButton").addEventListener("click",()=>{state.apps=[];loadCatalog(true);});
-  $("loadMore").addEventListener("click",async()=>{state.visible+=12;if(state.catalogOffset<state.catalogCandidates.length){const button=$("loadMore");button.textContent="Memuat aplikasi…";button.disabled=true;const batch=state.catalogCandidates.slice(state.catalogOffset,state.catalogOffset+20);state.catalogOffset+=batch.length;const found=[];for(let i=0;i<batch.length;i+=4)found.push(...await Promise.all(batch.slice(i,i+4).map(inspect)));const seen=new Set(state.apps.map(a=>String(a.id)));state.apps.push(...found.filter(a=>a&&!seen.has(String(a.id))));state.apps.sort((a,b)=>new Date(b.updated)-new Date(a.updated));try{localStorage.setItem("iogetplay.catalog",JSON.stringify({savedAt:Date.now(),apps:state.apps}));}catch(_){}button.disabled=false;button.textContent="Muat lebih banyak";}render();});
+  $("loadMore").addEventListener("click",async()=>{state.visible+=12;if(state.catalogOffset<state.catalogCandidates.length){const button=$("loadMore");button.textContent="Memuat aplikasi…";button.disabled=true;const batch=state.catalogCandidates.slice(state.catalogOffset,state.catalogOffset+20);state.catalogOffset+=batch.length;const found=[];for(let i=0;i<batch.length;i+=4)found.push(...await Promise.all(batch.slice(i,i+4).map(inspect)));const seen=new Set(state.apps.map(a=>String(a.id)));state.apps.push(...found.filter(a=>a&&!seen.has(String(a.id))));state.apps.sort((a,b)=>new Date(b.updated)-new Date(a.updated));try{localStorage.setItem("iogetplay.catalog.owner-public.v2",JSON.stringify({savedAt:Date.now(),apps:state.apps}));}catch(_){}button.disabled=false;button.textContent="Muat lebih banyak";}render();});
   $("backButton").addEventListener("click",()=>{if(state.previousView==="updates")showUpdates();else showHome();});
   $("homeNav").addEventListener("click",showHome);
   $("gamesNav").addEventListener("click",()=>$("categoryChips").scrollIntoView({behavior:"smooth",block:"center"}));
