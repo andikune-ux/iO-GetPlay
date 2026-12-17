@@ -175,6 +175,13 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun removeDownload(id: Long): Boolean {
+            return try {
+                downloadManager.remove(id) > 0
+            } catch (_: Exception) { false }
+        }
+
+        @JavascriptInterface
         fun installDownloadedApk(id: Long) {
             runOnUiThread {
                 val uri = downloadManager.getUriForDownloadedFile(id)
