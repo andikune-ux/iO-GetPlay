@@ -7,7 +7,7 @@
   const safe=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const fallbackIcon=name=>"data:image/svg+xml;charset=UTF-8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="23" fill="#176b49"/><text x="50" y="61" text-anchor="middle" font-family="Arial" font-size="34" font-weight="bold" fill="white">'+String(name||"iO").slice(0,2)+'</text></svg>');
   function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove("show"),2600);}
-  async function api(path){const r=await fetch(API+path,{headers:{Accept:"application/vnd.github+json"}});if(!r.ok){if(r.status===403)throw new Error("Batas API GitHub tercapai. Coba lagi beberapa saat.");throw new Error("GitHub API "+r.status);}return r.json();}
+  async function api(path){const r=await fetch(API+path,{headers:{Accept:"application/vnd.github+json"}});if(!r.ok){if(r.status===403)throw new Error("Batas API GitHub tercapai. Coba lagi beberapa saat.");if(r.status===404)throw new Error("Data GitHub tidak ditemukan.");throw new Error("GitHub API "+r.status);}return r.json();}
   function categoryFor(repo){const t=[repo.name,repo.description,...(repo.topics||[])].join(" ").toLowerCase();if(/media|video|music|camera|gallery|stream|player/.test(t))return"Media";if(/tool|utility|download|device|system|network|cloud/.test(t))return"Tools";if(/office|note|task|productivity|manager|editor/.test(t))return"Produktivitas";return"Lainnya";}
   const KNOWN=new Set(["nsio","io-tools-dev14","vaira-ai","iocam","iocloud","robot-asisten-io","keyboard-io","iocontroll-tv","io-invitation-studio","memecioapp","masjid.io","rental-io","kiosk---io","h-p-i-o","masjid-by-hercules"]);
   function looksLikeApp(repo,releases){const assets=(releases||[]).flatMap(r=>r.assets||[]);const hasApk=assets.some(a=>/\.apk$/i.test(a.name));const topics=(repo.topics||[]).join(" ").toLowerCase();const text=[repo.name,repo.description].join(" ").toLowerCase();return hasApk||/android|apk/.test(topics)||KNOWN.has(repo.name.toLowerCase())||/(android|app|mobile)/.test(text);}
@@ -25,9 +25,9 @@
   }
   async function inspect(repo){
     let releases=[];const owner=repo.owner?.login||OWNER;
-    try{releases=await api("/repos/"+encodeURIComponent(owner)+"/"+encodeURIComponent(repo.name)+"/releases?per_page=5");}catch(_){}
+    try{releases=await api("/repos/"+encodeURIComponent(owner)+"/"+encodeURIComponent(repo.name)+"/releases?per_page=20");}catch(_){}
     if(!looksLikeApp(repo,releases))return null;
-    const release=releases.find(r=>!r.draft)||null,assets=release?.assets||[];
+    const release=releases.find(r=>!r.draft&&!r.prerelease)||releases.find(r=>!r.draft)||null,assets=release?.assets||[];
     const packageName=await findPackageName(repo);
     const installedRaw=packageName&&window.AndroidBridge?.getInstalledAppVersion?AndroidBridge.getInstalledAppVersion(packageName):"";
     const installedVersion=installedRaw.split("|")[0]||"";
@@ -35,7 +35,7 @@
     const apk=assets.find(a=>/\.apk$/i.test(a.name))||null;
     const icon=assets.find(a=>/^(?:icon|logo)(?:[-_.][^/]*)?\.(png|webp|jpg|jpeg)$/i.test(a.name))||null;
     const appIcon=await findOriginalIcon(repo,icon?.browser_download_url||"");
-    return{id:repo.id,name:repo.name,owner,packageName,installedVersion,screenshots,description:repo.description||"Aplikasi Android dari GitHub.",url:repo.html_url,updated:repo.updated_at,stars:repo.stargazers_count||0,category:categoryFor(repo),topics:repo.topics||[],release,releases:releases.filter(r=>!r.draft),version:release?.tag_name||"Belum dirilis",published:release?.published_at||repo.updated_at,apk,assets,icon:appIcon};
+    return{id:repo.id,name:repo.name,owner,packageName,installedVersion,screenshots,description:repo.description||"Aplikasi Android dari repositori publik GitHub.",url:repo.html_url,updated:repo.updated_at,stars:repo.stargazers_count||0,category:categoryFor(repo),topics:repo.topics||[],release,releases:releases.filter(r=>!r.draft),version:release?.tag_name||"Belum dirilis",versionCode:release?.tag_name||"",published:release?.published_at||repo.updated_at,apk,assets,icon:appIcon};
   }
   async function loadCatalog(force=false){
     if(state.loading)return;
@@ -77,7 +77,7 @@
   $("loadMore").addEventListener("click",async()=>{const button=$("loadMore");button.disabled=true;button.textContent="Memuat aplikasi…";try{if(state.catalogOffset>=state.catalogCandidates.length&&state.hasMoreRepos){state.repoPage++;const next=await api("/users/"+encodeURIComponent(OWNER)+"/repos?type=owner&visibility=public&sort=updated&per_page=100&page="+state.repoPage);state.hasMoreRepos=next.length===100;const hints=/android|apk|app|mobile|cloud|camera|gallery|tool|download|player|media|stream|vaira|nsio|io-|iocam|iocloud|memecio|masjid|robot|keyboard|controll|kiosk|invitation|rental|authenticator/i;const seenCandidates=new Set(state.catalogCandidates.map(r=>String(r.id)));state.catalogCandidates.push(...next.filter(r=>!r.fork&&!r.archived&&!r.private&&r.owner?.login?.toLowerCase()===OWNER.toLowerCase()&&(hints.test([r.name,r.description,...(r.topics||[])].join(" "))||((r.language==="Kotlin"||r.language==="Java")&&(r.topics||[]).includes("android")))&&!seenCandidates.has(String(r.id))));}if(state.catalogOffset<state.catalogCandidates.length){const batch=state.catalogCandidates.slice(state.catalogOffset,state.catalogOffset+20);state.catalogOffset+=batch.length;const found=[];for(let i=0;i<batch.length;i+=4)found.push(...await Promise.all(batch.slice(i,i+4).map(inspect)));const seen=new Set(state.apps.map(a=>String(a.id)));state.apps.push(...found.filter(a=>a&&!seen.has(String(a.id))));state.apps.sort((a,b)=>new Date(b.updated)-new Date(a.updated));try{localStorage.setItem("iogetplay.catalog.owner-public.v2",JSON.stringify({savedAt:Date.now(),apps:state.apps}));}catch(_){}}state.visible+=12;}catch(e){toast(e.message||"Gagal memuat aplikasi berikutnya.");}finally{button.disabled=false;button.textContent="Muat lebih banyak";render();}});
   $("backButton").addEventListener("click",()=>{if(state.previousView==="updates")showUpdates();else showHome();});
   $("homeNav").addEventListener("click",showHome);
-  $("gamesNav").addEventListener("click",()=>$("categoryChips").scrollIntoView({behavior:"smooth",block:"center"}));
+  $("gamesNav").addEventListener("click",()=>{$("categoryChips").scrollIntoView({behavior:"smooth",block:"center"});setNav("gamesNav");});
   $("updatesNav").addEventListener("click",showUpdates);
   $("refreshUpdates").addEventListener("click",()=>{state.apps=[];$("updatesGrid").innerHTML='<div class="loading-state"><span class="loader"></span><p>Memeriksa rilis terbaru…</p></div>';loadCatalog(true).then(renderUpdates);});
   $("updatesGrid").addEventListener("click",e=>{const b=e.target.closest("[data-open]");if(b)openDetail(b.dataset.open);});
