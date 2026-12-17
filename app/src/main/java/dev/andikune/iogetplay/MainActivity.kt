@@ -26,7 +26,7 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var downloadManager: DownloadManager
     private lateinit var assetLoader: WebViewAssetLoader
-    private val activeDownloadIds = mutableSetOf<Long>()
+    private val activeDownloadIds = java.util.Collections.synchronizedSet(mutableSetOf<Long>())
     private val completedInstallQueue = ArrayDeque<Uri>()
     private var pendingInstallUri: Uri? = null
     private var receiverRegistered = false
