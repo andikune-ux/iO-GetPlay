@@ -20,8 +20,10 @@
     const icon=assets.find(a=>/^(icon|logo).+\.(png|webp|jpg|jpeg)$/i.test(a.name))||null;
     return{id:repo.id,name:repo.name,owner,ownerAvatar:repo.owner?.avatar_url||"",description:repo.description||"Aplikasi Android dari GitHub.",url:repo.html_url,updated:repo.updated_at,stars:repo.stargazers_count||0,category:categoryFor(repo),topics:repo.topics||[],release,releases:releases.filter(r=>!r.draft),version:release?.tag_name||"Belum dirilis",published:release?.published_at||repo.updated_at,apk,assets,icon:icon?.browser_download_url||repo.owner?.avatar_url||fallbackIcon(repo.name)};
   }
-  async function loadCatalog(){
-    if(state.loading)return;state.loading=true;
+  async function loadCatalog(force=false){
+    if(state.loading)return;
+    if(!force){try{const cached=JSON.parse(localStorage.getItem("iogetplay.catalog")||"null");if(cached&&Array.isArray(cached.apps)&&Date.now()-cached.savedAt<900000){state.apps=cached.apps;render();renderUpdates();return;}}catch(_){}}
+    state.loading=true;
     $("appGrid").innerHTML='<div class="loading-state"><span class="loader"></span><p>Mencari aplikasi Android di GitHub…</p></div>';
     $("appCount").textContent="Memuat katalog global…";
     try{
@@ -30,7 +32,7 @@
       const unique=new Map();
       results.flatMap(r=>r.items||[]).forEach(r=>{if(!r.fork&&!r.archived)unique.set(r.full_name.toLowerCase(),r);});
       const hints=/android|apk|app|mobile|cloud|camera|gallery|tool|download|player|media|stream|vaira|nsio|io-|iocam|iocloud|memecio|masjid|robot|keyboard|controll|kiosk|invitation|rental|authenticator/i;
-      const candidates=[...unique.values()].filter(r=>hints.test([r.name,r.description,...(r.topics||[])].join(" "))).slice(0,36);
+      const candidates=[...unique.values()].filter(r=>hints.test([r.name,r.description,...(r.topics||[])].join(" "))).slice(0,28);
       const inspected=[];
       for(let i=0;i<candidates.length;i+=4)inspected.push(...await Promise.all(candidates.slice(i,i+4).map(inspect)));
       state.apps=inspected.filter(Boolean).sort((a,b)=>new Date(b.updated)-new Date(a.updated));
@@ -54,13 +56,13 @@
   $("searchInput").addEventListener("input",e=>{state.query=e.target.value;$("clearSearch").hidden=!state.query;state.visible=12;render();});
   $("clearSearch").addEventListener("click",()=>{$("searchInput").value="";state.query="";$("clearSearch").hidden=true;render();});
   $("categoryChips").addEventListener("click",e=>{const b=e.target.closest("[data-category]");if(!b)return;state.category=b.dataset.category;state.visible=12;document.querySelectorAll(".chip").forEach(x=>x.classList.toggle("active",x===b));render();});
-  $("refreshButton").addEventListener("click",()=>{state.apps=[];loadCatalog();});
+  $("refreshButton").addEventListener("click",()=>{state.apps=[];loadCatalog(true);});
   $("loadMore").addEventListener("click",()=>{state.visible+=12;render();});
   $("backButton").addEventListener("click",()=>{if(state.previousView==="updates")showUpdates();else showHome();});
   $("homeNav").addEventListener("click",showHome);
   $("gamesNav").addEventListener("click",()=>$("categoryChips").scrollIntoView({behavior:"smooth",block:"center"}));
   $("updatesNav").addEventListener("click",showUpdates);
-  $("refreshUpdates").addEventListener("click",()=>{state.apps=[];$("updatesGrid").innerHTML='<div class="loading-state"><span class="loader"></span><p>Memeriksa rilis terbaru…</p></div>';loadCatalog().then(renderUpdates);});
+  $("refreshUpdates").addEventListener("click",()=>{state.apps=[];$("updatesGrid").innerHTML='<div class="loading-state"><span class="loader"></span><p>Memeriksa rilis terbaru…</p></div>';loadCatalog(true).then(renderUpdates);});
   $("updatesGrid").addEventListener("click",e=>{const b=e.target.closest("[data-open]");if(b)openDetail(b.dataset.open);});
   $("profileButton").addEventListener("click",()=>{if(window.AndroidBridge)AndroidBridge.openExternal("https://github.com/"+OWNER);else window.open("https://github.com/"+OWNER);});
   window.iOGetPlayBack=()=>{if(!$("detailView").hidden){$("backButton").click();return true;}if(!$("updatesView").hidden){showHome();return true;}return false;};
