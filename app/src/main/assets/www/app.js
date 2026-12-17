@@ -3,7 +3,7 @@
   "use strict";
   const OWNER="andikune-ux", API="https://api.github.com";
   const $=id=>document.getElementById(id);
-  const state={apps:[],filtered:[],category:"Semua",query:"",visible:12,loading:false,previousView:"home",catalogCandidates:[],catalogOffset:0,repoPage:1,hasMoreRepos:false};
+  const state={apps:[],filtered:[],category:"Semua",query:"",visible:12,loading:false,previousView:"home",catalogCandidates:[],catalogOffset:0,repoPage:1,hasMoreRepos:false,downloads:[]};
   const safe=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const fallbackIcon=name=>"data:image/svg+xml;charset=UTF-8,"+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="23" fill="#176b49"/><text x="50" y="61" text-anchor="middle" font-family="Arial" font-size="34" font-weight="bold" fill="white">'+String(name||"iO").slice(0,2)+'</text></svg>');
   function toast(message){const el=$("toast");el.textContent=message;el.classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove("show"),2600);}
@@ -74,7 +74,35 @@
   function showHome(){ $("homeView").hidden=false;$("updatesView").hidden=true;$("detailView").hidden=true;setNav("homeNav");window.scrollTo(0,0);}
   function showUpdates(){ $("homeView").hidden=true;$("detailView").hidden=true;$("updatesView").hidden=false;setNav("updatesNav");renderUpdates();window.scrollTo(0,0);}
   function setNav(id){document.querySelectorAll(".nav-item").forEach(x=>x.classList.toggle("selected",x.id===id));}
-  function downloadAsset(url,name){if(window.AndroidBridge&&AndroidBridge.downloadApk){AndroidBridge.downloadApk(url,name);}else{window.open(url,"_blank");}}
+  const DOWNLOAD_KEY="iogetplay.downloads.v1";
+  function loadDownloads(){try{state.downloads=JSON.parse(localStorage.getItem(DOWNLOAD_KEY)||"[]").filter(x=>x&&x.id&&x.url);}catch(_){state.downloads=[];}renderDownloads();}
+  function saveDownloads(){try{localStorage.setItem(DOWNLOAD_KEY,JSON.stringify(state.downloads.slice(-40)));}catch(_){}}
+  function downloadAsset(url,name){
+    if(!window.AndroidBridge?.downloadApk){window.open(url,"_blank");return;}
+    try{const id=Number(AndroidBridge.downloadApk(url,name));if(id<=0){toast("Unduhan tidak dapat dimulai. Coba lagi.");return;}state.downloads=state.downloads.filter(x=>Number(x.id)!==id);state.downloads.push({id,url,name,addedAt:Date.now(),status:1,progress:0});saveDownloads();renderDownloads();toast("Unduhan dimulai dan tetap berjalan di latar belakang.");}
+    catch(_){toast("Gagal memulai unduhan. Periksa koneksi lalu coba lagi.");}
+  }
+  function formatBytes(value){const n=Number(value)||0;if(n<1024)return n+" B";if(n<1048576)return (n/1024).toFixed(1)+" KB";return (n/1048576).toFixed(1)+" MB";}
+  function renderDownloads(){
+    const panel=$("downloadPanel"),list=$("downloadList");if(!panel||!list)return;
+    panel.hidden=!state.downloads.length;
+    list.innerHTML=state.downloads.slice().reverse().map(d=>{
+      const status=Number(d.status),done=status===8,failed=status===16,paused=status===4,percent=Math.max(0,Math.min(100,Number(d.progress)||0));
+      const label=done?"Selesai":failed?"Unduhan gagal":paused?"Dijeda":status===2?"Mengunduh":status===1?"Menunggu":"Memeriksa status";
+      const action=failed||paused?'<button data-retry="'+d.id+'">Coba lagi</button>':done?'<button data-install="'+d.id+'">Pasang</button>':'<button data-retry="'+d.id+'">Ulangi</button>';
+      return '<article class="download-item"><div class="download-item-head"><strong>'+safe(d.name)+'</strong><span>'+label+'</span></div><div class="download-progress"><span style="width:'+percent+'%"></span></div><div class="download-item-foot"><small>'+formatBytes(d.downloaded||0)+' / '+(d.total>0?formatBytes(d.total):"—")+' · '+percent+'%</small><div>'+action+'<button class="download-dismiss" data-dismiss="'+d.id+'" aria-label="Hapus">×</button></div></div></article>';
+    }).join("");
+  }
+  function pollDownloads(){
+    if(!window.AndroidBridge?.getDownloadStatus||!state.downloads.length)return;
+    state.downloads.forEach(d=>{try{Object.assign(d,JSON.parse(AndroidBridge.getDownloadStatus(Number(d.id))||"{}"));}catch(_){}});
+    saveDownloads();renderDownloads();
+  }
+  $("downloadList")?.addEventListener("click",e=>{
+    const retry=e.target.closest("[data-retry]");if(retry){const d=state.downloads.find(x=>String(x.id)===retry.dataset.retry);if(d)downloadAsset(d.url,d.name);return;}
+    const install=e.target.closest("[data-install]");if(install){AndroidBridge?.installDownloadedApk?.(Number(install.dataset.install));return;}
+    const dismiss=e.target.closest("[data-dismiss]");if(dismiss){const id=Number(dismiss.dataset.dismiss);state.downloads=state.downloads.filter(x=>Number(x.id)!==id);saveDownloads();renderDownloads();}
+  });
   function openDetail(id){const a=state.apps.find(x=>String(x.id)===String(id));if(!a)return;state.previousView=$("updatesView").hidden?"home":"updates";$("homeView").hidden=true;$("updatesView").hidden=true;$("detailView").hidden=false;window.scrollTo(0,0);const date=a.published?new Date(a.published).toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"numeric"}):"—";const releaseNotes=a.release?.body?'<section class="detail-section"><h3>Catatan rilis · '+safe(a.version)+'</h3><p>'+safe(a.release.body)+'</p></section>':"";const releaseHistory=(a.releases||[]).map(r=>'<div class="release-row"><span><strong>'+safe(r.tag_name||"Rilis") +'</strong><br><small>'+(r.published_at?new Date(r.published_at).toLocaleDateString("id-ID",{day:"numeric",month:"short",year:"numeric"}):"Tanggal tidak tersedia")+'</small></span><a href="'+safe(r.html_url)+'" target="_blank" rel="noopener">Detail ↗</a></div>').join("");$("detailContent").innerHTML='<div class="detail-hero"><img class="detail-icon" src="'+safe(a.icon)+'" onerror="this.src=\''+fallbackIcon(a.name)+'\'" alt=""><div><h1 class="detail-title">'+safe(a.name)+'</h1><p class="detail-owner">'+safe(a.owner||OWNER)+'</p><div class="detail-stats">'+safe(a.version)+' · '+a.stars+' ★</div></div></div>'+(a.installedVersion&&a.packageName?(compareVersions(a.version,a.installedVersion)>0&&a.apk?'<button class="install-button" data-download-url="'+safe(a.apk.browser_download_url)+'" data-download-name="'+safe(a.apk.name)+'">Perbarui aplikasi ↓</button>':'<button class="install-button" data-launch-package="'+safe(a.packageName)+'">Buka aplikasi ↗</button>'):a.apk?'<button class="install-button" data-download-url="'+safe(a.apk.browser_download_url)+'" data-download-name="'+safe(a.apk.name)+'">Download & pasang APK ↓</button>':'<a class="install-button" href="'+safe(a.url+'/releases')+'">Lihat rilis GitHub ↗</a>')+'<section class="detail-section"><h3>Tentang aplikasi ini</h3><p>'+safe(a.description)+'</p></section><section class="detail-section"><h3>Informasi</h3><p>Kategori: '+safe(a.category)+'\nVersi: '+safe(a.version)+'\nDiperbarui: '+date+'\nUkuran APK: '+(a.apk?(a.apk.size/1048576).toFixed(1)+' MB':"Belum tersedia")+'\nStatus perangkat: '+safe(installedLabel(a))+'</p><p style="margin-top:12px"><a href="'+safe(a.url)+'">Buka repositori GitHub ↗</a></p></section>'+(a.screenshots?.length?'<section class="detail-section"><h3>Tangkapan layar</h3><div class="detail-screenshots">'+a.screenshots.map(src=>'<img src="'+safe(src)+'" loading="lazy" alt="Tangkapan layar aplikasi">').join("")+'</div></section>':'')+releaseNotes+'<section class="detail-section"><h3>Riwayat versi</h3>'+(releaseHistory||'<p>Belum ada riwayat rilis.</p>')+'</section><section class="detail-section"><h3>File rilis terbaru</h3>'+(a.assets.length?a.assets.map(x=>'<div class="release-row"><span>'+safe(x.name)+'<br><small>'+Math.max(.1,x.size/1048576).toFixed(1)+' MB</small></span>'+( /\.apk$/i.test(x.name)?'<button data-download-url="'+safe(x.browser_download_url)+'" data-download-name="'+safe(x.name)+'">Download ↓</button>':'<a href="'+safe(x.browser_download_url)+'">Buka ↗</a>')+'</div>').join(""):'<p>Belum ada file pada GitHub Releases.</p>')+'</section>';}
   $("appGrid").addEventListener("click",e=>{const b=e.target.closest("[data-open]");if(b)openDetail(b.dataset.open);});
   $("featured").addEventListener("click",e=>{const b=e.target.closest("[data-open]");if(b)openDetail(b.dataset.open);});
@@ -92,5 +120,8 @@
   $("updatesGrid").addEventListener("click",e=>{const b=e.target.closest("[data-open]");if(b)openDetail(b.dataset.open);});
   $("profileButton").addEventListener("click",()=>{if(window.AndroidBridge)AndroidBridge.openExternal("https://github.com/"+OWNER);else window.open("https://github.com/"+OWNER);});
   window.iOGetPlayBack=()=>{if(!$("detailView").hidden){$("backButton").click();return true;}if(!$("updatesView").hidden){showHome();return true;}return false;};
+  loadDownloads();pollDownloads();setInterval(pollDownloads,1000);
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden)pollDownloads();});
+  window.iOGetPlayRefreshDownloads=pollDownloads;
   loadCatalog();
 })();
