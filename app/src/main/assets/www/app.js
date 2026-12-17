@@ -88,9 +88,9 @@
     panel.hidden=!state.downloads.length;
     list.innerHTML=state.downloads.slice().reverse().map(d=>{
       const status=Number(d.status),done=status===8,failed=status===16,paused=status===4,percent=Math.max(0,Math.min(100,Number(d.progress)||0));
-      const label=done?"Selesai":failed?"Unduhan gagal":paused?"Dijeda":status===2?"Mengunduh":status===1?"Menunggu":"Memeriksa status";
+      const label=done?"Selesai":failed?"Gagal · kode "+(d.reason||"—"):paused?"Dijeda · coba lagi":status===2?"Mengunduh":status===1?"Menunggu":"Memeriksa status";
       const action=failed||paused?'<button data-retry="'+d.id+'">Coba lagi</button>':done?'<button data-install="'+d.id+'">Pasang</button>':'<button data-retry="'+d.id+'">Ulangi</button>';
-      return '<article class="download-item"><div class="download-item-head"><strong>'+safe(d.name)+'</strong><span>'+label+'</span></div><div class="download-progress"><span style="width:'+percent+'%"></span></div><div class="download-item-foot"><small>'+formatBytes(d.downloaded||0)+' / '+(d.total>0?formatBytes(d.total):"—")+' · '+percent+'%</small><div>'+action+'<button class="download-dismiss" data-dismiss="'+d.id+'" aria-label="Hapus">×</button></div></div></article>';
+      return '<article class="download-item"><div class="download-item-head"><strong>'+safe(d.name)+'</strong><span>'+label+'</span></div><div class="download-progress"><span class="'+(d.total>0?"":"indeterminate")+'" style="width:'+(d.total>0?percent:28)+'%"></span></div><div class="download-item-foot"><small>'+formatBytes(d.downloaded||0)+' / '+(d.total>0?formatBytes(d.total):"—")+' · '+percent+'%</small><div>'+action+'<button class="download-dismiss" data-dismiss="'+d.id+'" aria-label="Hapus">×</button></div></div></article>';
     }).join("");
   }
   function pollDownloads(){
