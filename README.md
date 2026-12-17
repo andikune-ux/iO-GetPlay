@@ -6,7 +6,7 @@ iO GetPlay adalah **aplikasi Android** dengan antarmuka HTML, CSS, dan JavaScrip
 - HTML, CSS, JavaScript untuk UI katalog.
 - Kotlin + Android WebView untuk aplikasi Android.
 - AndroidX WebKit WebViewAssetLoader untuk aset lokal.
-- GitHub REST API untuk pencarian repositori Android publik lintas pemilik dan GitHub Releases.
+- GitHub REST API untuk mencari repositori publik milik akun `andikune-ux` dan GitHub Releases.
 - Android DownloadManager untuk unduhan APK.
 - Minimum Android 6.0 (API 23).
 
@@ -47,7 +47,7 @@ gradle :app:lintDebug
 APK Debug: `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Sumber katalog
-Katalog menggunakan GitHub Repository Search untuk menemukan repositori publik yang terindikasi sebagai aplikasi Android, lalu memeriksa GitHub Releases untuk APK dan informasi versi. Pencarian merupakan hasil indeks GitHub (bukan pemindaian literal seluruh repositori); jumlah kandidat yang diperiksa per pemuatan dibatasi untuk menjaga penggunaan API. Untuk repositori Android dengan Gradle, aplikasi membaca applicationId agar dapat membandingkan versi rilis dengan aplikasi yang terpasang di perangkat. Fitur ini menggunakan izin QUERY_ALL_PACKAGES karena katalog perlu memeriksa aplikasi dari berbagai penerbit. Detail aplikasi juga mencoba mengambil tangkapan layar Markdown dari README repositori. Hasil katalog disimpan lokal selama 15 menit agar tidak menghabiskan batas API saat aplikasi dibuka berulang kali. Ikon rilis diprioritaskan; jika tidak tersedia, avatar pemilik repositori digunakan sebagai fallback.
+Katalog hanya menampilkan repositori publik yang dimiliki akun GitHub `andikune-ux`; repositori milik pengembang lain dan repositori privat tidak ditampilkan. GitHub Repository Search digunakan untuk menemukan repositori milik akun tersebut yang terindikasi sebagai aplikasi Android, lalu GitHub Releases diperiksa untuk APK dan informasi versi. Pencarian merupakan hasil indeks GitHub (bukan pemindaian literal seluruh repositori); jumlah kandidat yang diperiksa per pemuatan dibatasi untuk menjaga penggunaan API. Untuk repositori Android dengan Gradle, aplikasi membaca applicationId agar dapat membandingkan versi rilis dengan aplikasi yang terpasang di perangkat. Pemeriksaan aplikasi terpasang mengikuti deklarasi package visibility Android dan tidak meminta izin QUERY_ALL_PACKAGES. Detail aplikasi juga mencoba mengambil tangkapan layar Markdown dari README repositori. Hasil katalog disimpan lokal selama 15 menit agar tidak menghabiskan batas API saat aplikasi dibuka berulang kali. Ikon rilis diprioritaskan; jika tidak tersedia, avatar pemilik repositori digunakan sebagai fallback.
 
 ## Catatan instalasi
 Android dapat meminta izin **Install unknown apps** saat memasang APK yang diunduh. Persetujuan tetap dilakukan melalui pengaturan sistem Android.
