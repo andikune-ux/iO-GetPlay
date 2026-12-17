@@ -3,7 +3,7 @@
   "use strict";
   const OWNER="andikune-ux", API="https://api.github.com";
   const $=id=>document.getElementById(id);
-  const state={apps:[],filtered:[],category:"Semua",query:"",visible:12,loading:false,previousView:"home",catalogCandidates:[],catalogOffset:0,repoPage:1,hasMoreRepos:false,downloads:[],favorites:new Set((()=>{try{return JSON.parse(localStorage.getItem("iogetplay.favorites.v1")||"[]").map(String)}catch(_){return []}})()),sort:"updated"};
+  const state={apps:[],filtered:[],installedPackages:{},category:"Semua",query:"",visible:12,loading:false,previousView:"home",catalogCandidates:[],catalogOffset:0,repoPage:1,hasMoreRepos:false,downloads:[],favorites:new Set((()=>{try{return JSON.parse(localStorage.getItem("iogetplay.favorites.v1")||"[]").map(String)}catch(_){return []}})()),sort:"updated"};
   const SEARCH_KEY="iogetplay.search-history.v1";
   const RATING_KEY="iogetplay.personal-ratings.v1";
   function getRating(id){try{return JSON.parse(localStorage.getItem(RATING_KEY)||"{}")[String(id)]||{stars:0,review:""};}catch(_){return {stars:0,review:""};}}
@@ -57,14 +57,19 @@
     try{const shots=await fetchScreenshots(repo);const iconShot=shots.find(src=>/(^|[/_-])(app[-_ ]?)?icon|logo/i.test(src.split(/[?#]/)[0].split("/").pop()||""));if(iconShot)return iconShot;}catch(_){}
     return fallbackIcon(repo.name);
   }
+  function refreshInstalledPackages(){
+    if(!window.AndroidBridge?.getInstalledApps)return;
+    try{const rows=JSON.parse(AndroidBridge.getInstalledApps()||"[]");const map={};for(const row of rows){if(row&&row.packageName)map[String(row.packageName)]={versionName:String(row.versionName||""),versionCode:String(row.versionCode||"")};}state.installedPackages=map;for(const app of state.apps){const installed=app.packageName?map[app.packageName]:null;app.installedVersion=installed?(installed.versionName||installed.versionCode):"";app.installedVersionCode=installed?.versionCode||"";}if(state.apps.length){render();renderUpdates();}}
+    catch(_){/* Keep the last known installed state if package inventory is temporarily unavailable. */}
+  }
   async function inspect(repo){
     let releases=[];const owner=repo.owner?.login||OWNER;
     try{releases=await api("/repos/"+encodeURIComponent(owner)+"/"+encodeURIComponent(repo.name)+"/releases?per_page=20");}catch(_){}
     if(!looksLikeApp(repo,releases))return null;
     const release=releases.find(r=>!r.draft&&!r.prerelease)||releases.find(r=>!r.draft)||null,assets=release?.assets||[];
     const [packageName,appName]=await Promise.all([findPackageName(repo),findAppName(repo)]);
-    const installedRaw=packageName&&window.AndroidBridge?.getInstalledAppVersion?AndroidBridge.getInstalledAppVersion(packageName):"";
-    const installedVersion=installedRaw.split("|")[0]||"";
+    const installed=packageName?state.installedPackages[packageName]:null;
+    const installedVersion=installed?(installed.versionName||installed.versionCode):"";
     const screenshots=await fetchScreenshots(repo);
     const supportedAbis=window.AndroidBridge?.getSupportedAbis?AndroidBridge.getSupportedAbis().split(","):[];
     const apkCandidates=assets.filter(a=>/\.apk$/i.test(a.name));
@@ -161,8 +166,9 @@
   $("profileButton").addEventListener("click",()=>{if(window.AndroidBridge)AndroidBridge.openExternal("https://github.com/"+OWNER);else window.open("https://github.com/"+OWNER);});
   window.iOGetPlayBack=()=>{if(!$("detailView").hidden){$("backButton").click();return true;}if(!$("updatesView").hidden){showHome();return true;}return false;};
   const themeButton=$("themeButton");const savedTheme=localStorage.getItem("iogetplay.theme.v1")||"light";document.body.classList.toggle("dark",savedTheme==="dark");if(themeButton)themeButton.addEventListener("click",()=>{const dark=document.body.classList.toggle("dark");localStorage.setItem("iogetplay.theme.v1",dark?"dark":"light");themeButton.textContent=dark?"☀":"◐";});if(themeButton)themeButton.textContent=savedTheme==="dark"?"☀":"◐";
+  refreshInstalledPackages();
   loadDownloads();pollDownloads();renderSearchHistory();setInterval(pollDownloads,1000);
-  document.addEventListener("visibilitychange",()=>{if(!document.hidden)pollDownloads();});
+  document.addEventListener("visibilitychange",()=>{if(!document.hidden){pollDownloads();refreshInstalledPackages();}});
   window.iOGetPlayRefreshDownloads=pollDownloads;
   loadCatalog();
 })();
