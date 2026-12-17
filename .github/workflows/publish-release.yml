@@ -1,0 +1,181 @@
+name: Publish Android Release
+
+on:
+  workflow_run:
+    workflows: ["Android CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: write
+
+concurrency:
+  group: iogetplay-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Build and publish signed APK
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Tentukan commit yang akan dirilis
+        id: target
+        env:
+          EVENT_SHA: ${{ github.event.workflow_run.head_sha }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            echo "sha=${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+          else
+            echo "sha=$EVENT_SHA" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Checkout commit tervalidasi
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.target.outputs.sha }}
+      - name: Pastikan commit masih main terbaru
+        id: preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          CURRENT_MAIN="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq '.object.sha')"
+          if [ "$CURRENT_MAIN" = "$TARGET_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "current=false" >> "$GITHUB_OUTPUT"
+            echo "Build lama dilewati agar tidak menimpa rilis terbaru."
+          fi
+      - name: Validasi GitHub signing secrets
+        if: steps.preflight.outputs.current == 'true'
+        env:
+          IOGETPLAY_KEYSTORE_BASE64: ${{ secrets.IOGETPLAY_KEYSTORE_BASE64 }}
+          IOGETPLAY_STORE_PASSWORD: ${{ secrets.IOGETPLAY_STORE_PASSWORD }}
+          IOGETPLAY_KEY_ALIAS: ${{ secrets.IOGETPLAY_KEY_ALIAS }}
+          IOGETPLAY_KEY_PASSWORD: ${{ secrets.IOGETPLAY_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in IOGETPLAY_KEYSTORE_BASE64 IOGETPLAY_STORE_PASSWORD IOGETPLAY_KEY_ALIAS IOGETPLAY_KEY_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::GitHub Actions secret $name belum diatur. Rilis APK ditahan agar signing key stabil dan APK bisa diperbarui tanpa konflik."
+              exit 1
+            fi
+          done
+      - name: Siapkan JDK 17
+        if: steps.preflight.outputs.current == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Siapkan Gradle
+        if: steps.preflight.outputs.current == 'true'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Siapkan Android SDK
+        if: steps.preflight.outputs.current == 'true'
+        uses: android-actions/setup-android@v4
+      - name: Pasang Android SDK 35
+        if: steps.preflight.outputs.current == 'true'
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+      - name: Siapkan signing key permanen
+        if: steps.preflight.outputs.current == 'true'
+        env:
+          IOGETPLAY_KEYSTORE_BASE64: ${{ secrets.IOGETPLAY_KEYSTORE_BASE64 }}
+          IOGETPLAY_STORE_PASSWORD: ${{ secrets.IOGETPLAY_STORE_PASSWORD }}
+          IOGETPLAY_KEY_ALIAS: ${{ secrets.IOGETPLAY_KEY_ALIAS }}
+          IOGETPLAY_KEY_PASSWORD: ${{ secrets.IOGETPLAY_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          KEYSTORE="$RUNNER_TEMP/iogetplay-release.jks"
+          printf '%s' "$IOGETPLAY_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          test -s "$KEYSTORE"
+          keytool -list -keystore "$KEYSTORE" -storepass "$IOGETPLAY_STORE_PASSWORD" -alias "$IOGETPLAY_KEY_ALIAS" >/dev/null
+          chmod 600 "$KEYSTORE"
+          {
+            echo "IOGETPLAY_STORE_FILE=$KEYSTORE"
+            echo "IOGETPLAY_STORE_PASSWORD=$IOGETPLAY_STORE_PASSWORD"
+            echo "IOGETPLAY_KEY_ALIAS=$IOGETPLAY_KEY_ALIAS"
+            echo "IOGETPLAY_KEY_PASSWORD=$IOGETPLAY_KEY_PASSWORD"
+          } >> "$GITHUB_ENV"
+      - name: Build APK Release bertanda tangan
+        if: steps.preflight.outputs.current == 'true'
+        run: gradle --no-daemon :app:assembleRelease
+      - name: Verifikasi signature APK
+        if: steps.preflight.outputs.current == 'true'
+        run: |
+          set -euo pipefail
+          APK="$(find app/build/outputs/apk/release -type f -name '*.apk' | head -n1)"
+          test -n "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+      - name: Simpan artifact APK Release
+        if: steps.preflight.outputs.current == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: io-getplay-release-apk
+          path: app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 30
+      - name: Buat GitHub Release terbaru
+        if: steps.preflight.outputs.current == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ steps.target.outputs.sha }}
+          RUN_NUMBER: ${{ github.run_number }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          CURRENT_MAIN="$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq '.object.sha')"
+          if [ "$CURRENT_MAIN" != "$TARGET_SHA" ]; then
+            echo "Main berubah sebelum publish; rilis dibatalkan."
+            exit 0
+          fi
+          VERSION="$(sed -nE 's/.*versionName = "([^"]+)".*/\1/p' app/build.gradle.kts | head -n1)"
+          test -n "$VERSION"
+          TAG="v${VERSION}-build.${RUN_NUMBER}"
+          APK="$(find app/build/outputs/apk/release -type f -name '*.apk' | head -n1)"
+          mkdir -p release-assets
+          cp "$APK" release-assets/iO-GetPlay-${VERSION}.apk
+          sha256sum release-assets/*.apk > release-assets/SHA256SUMS.txt
+          gh release create "$TAG" release-assets/* --target "$TARGET_SHA" --title "iO GetPlay ${VERSION} (Build #${RUN_NUMBER})" --latest --notes "Rilis iO GetPlay. Build #${RUN_NUMBER}. Commit: ${TARGET_SHA}. APK ditandatangani dengan signing key permanen."
+
+  cleanup-after-ci:
+    name: Cleanup artifact setelah CI
+    needs: publish
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Pertahankan maksimal 3 artifact terbaru per jenis
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/${GH_REPO}/actions/artifacts?per_page=100" --jq '.artifacts[] | [.id, .name, .created_at, (.expired | tostring)] | @tsv' |
+          python3 -c '
+          import collections, os, subprocess, sys
+          repo=os.environ["GH_REPO"]
+          rows=[]
+          for line in sys.stdin:
+              p=line.rstrip().split("\t")
+              if len(p)==4: rows.append((p[0],p[1],p[2],p[3]=="true"))
+          rows.sort(key=lambda x:(x[1],x[2]), reverse=True)
+          kept=collections.Counter()
+          for aid,name,created,expired in rows:
+              if not expired and kept[name] < 3:
+                  kept[name]+=1
+                  print(f"KEEP {name} #{aid} {created}")
+              else:
+                  subprocess.run(["gh","api","--method","DELETE",f"repos/{repo}/actions/artifacts/{aid}"],check=True)
+                  print(f"DELETE {name} #{aid} {created}")
+          print("Retensi selesai: maksimal 3 artifact terbaru untuk setiap nama artifact.")
+          '
