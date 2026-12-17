@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f7f8fc">
+  <meta name="description" content="iO GetPlay — katalog aplikasi Android dari repositori publik GitHub.">
+  <title>iO GetPlay</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="iO GetPlay beranda"><span class="brand-mark">iO</span><span>GetPlay</span></a>
+    <button class="icon-button profile-button" id="profileButton" aria-label="Profil GitHub" title="Repositori publik milik andikune-ux">
+      <img src="https://github.com/andikune-ux.png" alt="GitHub">
+    </button>
+  </header>
+
+  <main id="homeView" class="page">
+    <section class="welcome">
+      <div>
+        <p class="eyebrow">APP STORE • GITHUB EDITION</p>
+        <h1>Temukan aplikasi<br>favoritmu.</h1>
+        <p class="subheading">Aplikasi Android dari repositori publik GitHub.</p>
+      </div>
+      <div class="hero-art" aria-hidden="true"><span class="hero-orbit orbit-one"></span><span class="hero-orbit orbit-two"></span><span class="hero-phone">iO</span><span class="hero-spark">✦</span></div>
+    </section>
+
+    <label class="search-box" for="searchInput"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 5 5"></path></svg><input id="searchInput" type="search" placeholder="Cari aplikasi..." autocomplete="off"><button id="clearSearch" class="clear-search" aria-label="Hapus pencarian" hidden>×</button></label>
+
+    <nav class="chips" id="categoryChips" aria-label="Kategori">
+      <button class="chip active" data-category="Semua">Untuk Anda</button>
+      <button class="chip" data-category="Tools">Tools</button>
+      <button class="chip" data-category="Media">Media</button>
+      <button class="chip" data-category="Produktivitas">Produktivitas</button>
+      <button class="chip" data-category="Lainnya">Lainnya</button>
+    </nav>
+
+    <section class="section featured-section">
+      <div class="section-heading"><div><p class="eyebrow">PILIHAN KURASI</p><h2>Jelajahi aplikasi</h2></div><button class="text-button" id="refreshButton">Muat ulang ↻</button></div>
+      <div id="featured" class="featured-card skeleton-card"><div class="skeleton wide"></div><div class="skeleton"></div><div class="skeleton short"></div></div>
+    </section>
+
+    <section class="section">
+      <div class="section-heading"><div><p class="eyebrow">DARI GITHUB</p><h2 id="listHeading">Aplikasi untuk Anda</h2></div><span id="appCount" class="count-label">Memuat…</span></div>
+      <div id="appGrid" class="app-grid" aria-live="polite"><div class="loading-state"><span class="loader"></span><p>Mengambil katalog dari GitHub…</p></div></div>
+      <button id="loadMore" class="load-more" hidden> Tampilkan lebih banyak </button>
+    </section>
+    <footer><span class="brand small-brand"><span class="brand-mark">iO</span><span>GetPlay</span></span><p>Katalog independen. File tetap di-host oleh GitHub.</p><a href="https://github.com/andikune-ux" target="_blank" rel="noopener">GitHub @andikune-ux ↗</a></footer>
+  </main>
+
+  <main id="detailView" class="page detail-page" hidden>
+    <button class="back-button" id="backButton">← <span>Kembali</span></button>
+    <div id="detailContent"></div>
+  </main>
+
+  <nav class="bottom-nav" aria-label="Navigasi utama">
+    <button class="nav-item selected" id="homeNav"><span class="nav-icon">⌂</span><span>Beranda</span></button>
+    <button class="nav-item" id="gamesNav"><span class="nav-icon">▦</span><span>Kategori</span></button>
+    <button class="nav-item" id="updatesNav"><span class="nav-icon">↓</span><span>Update</span></button>
+  </nav>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="app.js" defer></script>
+</body>
+</html>
