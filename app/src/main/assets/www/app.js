@@ -129,6 +129,7 @@
   $("updatesGrid").addEventListener("click",e=>{const b=e.target.closest("[data-open]");if(b)openDetail(b.dataset.open);});
   $("profileButton").addEventListener("click",()=>{if(window.AndroidBridge)AndroidBridge.openExternal("https://github.com/"+OWNER);else window.open("https://github.com/"+OWNER);});
   window.iOGetPlayBack=()=>{if(!$("detailView").hidden){$("backButton").click();return true;}if(!$("updatesView").hidden){showHome();return true;}return false;};
+  const themeButton=$("themeButton");const savedTheme=localStorage.getItem("iogetplay.theme.v1")||"light";document.body.classList.toggle("dark",savedTheme==="dark");if(themeButton)themeButton.addEventListener("click",()=>{const dark=document.body.classList.toggle("dark");localStorage.setItem("iogetplay.theme.v1",dark?"dark":"light");themeButton.textContent=dark?"☀":"◐";});if(themeButton)themeButton.textContent=savedTheme==="dark"?"☀":"◐";
   loadDownloads();pollDownloads();renderSearchHistory();setInterval(pollDownloads,1000);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)pollDownloads();});
   window.iOGetPlayRefreshDownloads=pollDownloads;
