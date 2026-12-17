@@ -1,0 +1,51 @@
+name: Artifact Cleanup
+
+on:
+  schedule:
+    - cron: "0 17 * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: iogetplay-artifact-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    name: Keep latest 3 artifacts per type
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Hapus artifact kedaluwarsa dan yang lebih lama
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api --paginate "repos/${GH_REPO}/actions/artifacts?per_page=100" --jq '.artifacts[] | [.id, .name, .created_at, (.expired | tostring)] | @tsv' |
+          python3 -c '
+          import collections, os, subprocess, sys
+          repo=os.environ["GH_REPO"]
+          rows=[]
+          for line in sys.stdin:
+              p=line.rstrip().split("\t")
+              if len(p)==4: rows.append((p[0],p[1],p[2],p[3]=="true"))
+          rows.sort(key=lambda x:(x[1],x[2]), reverse=True)
+          kept=collections.Counter()
+          deleted=collections.Counter()
+          for aid,name,created,expired in rows:
+              if not expired and kept[name] < 3:
+                  kept[name]+=1
+                  print(f"KEEP {name} #{aid} {created}")
+              else:
+                  subprocess.run(["gh","api","--method","DELETE",f"repos/{repo}/actions/artifacts/{aid}"],check=True)
+                  deleted[name]+=1
+                  print(f"DELETE {name} #{aid} {created}")
+          print("\nRingkasan:")
+          for name in sorted(set(kept)|set(deleted)):
+              print(f"{name}: disimpan={kept[name]}, dihapus={deleted[name]}")
+          '
