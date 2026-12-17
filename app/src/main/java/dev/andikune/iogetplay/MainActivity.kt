@@ -1,7 +1,12 @@
 package dev.andikune.iogetplay
 
+import android.Manifest
 import android.app.Activity
 import android.app.DownloadManager
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.pm.PackageManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -20,6 +25,8 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
 
@@ -32,12 +39,14 @@ class MainActivity : Activity() {
     private var pendingInstallUri: Uri? = null
     private var receiverRegistered = false
     private var activityResumed = false
+    private var pendingUpdateNotice: Triple<String, String, String>? = null
 
     private val downloadReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
             val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
             if (!activeDownloadIds.remove(id)) return
+            persistActiveDownloadIds()
             val query = DownloadManager.Query().setFilterById(id)
             val cursor: Cursor? = downloadManager.query(query)
             cursor?.use {
@@ -100,6 +109,7 @@ class MainActivity : Activity() {
         setContentView(webView)
         webView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
         registerDownloadReceiver()
+        recoverDownloadQueue()
     }
 
     override fun onResume() {
@@ -153,6 +163,7 @@ class MainActivity : Activity() {
                         .apply()
                 }
                 activeDownloadIds.add(id)
+                persistActiveDownloadIds()
                 runOnUiThread { Toast.makeText(this@MainActivity, "Unduhan dimulai dan tetap berjalan di latar belakang.", Toast.LENGTH_SHORT).show() }
                 id
             } catch (e: Exception) {
@@ -214,8 +225,23 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun removeDownload(id: Long): Boolean {
             return try {
-                downloadManager.remove(id) > 0
+                val removed = downloadManager.remove(id) > 0
+                if (removed) { activeDownloadIds.remove(id); persistActiveDownloadIds() }
+                removed
             } catch (_: Exception) { false }
+        }
+
+        @JavascriptInterface
+        fun notifyAppUpdate(appName: String, version: String, packageName: String, url: String) {
+            if (!packageName.matches(Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$")) || !url.startsWith("https://github.com/")) return
+            runOnUiThread {
+                val title = appName.take(80)
+                val detail = "Versi $version sudah tersedia. Ketuk untuk melihat aplikasi."
+                if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    pendingUpdateNotice = Triple(title, detail, url)
+                    requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATION_PERMISSION)
+                } else postUpdateNotification(title, detail, url)
+            }
         }
 
         @JavascriptInterface
@@ -281,6 +307,56 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun persistActiveDownloadIds() {
+        val ids = synchronized(activeDownloadIds) { activeDownloadIds.map { it.toString() }.toSet() }
+        getSharedPreferences("downloads", MODE_PRIVATE).edit().putStringSet("active_ids", ids).apply()
+    }
+
+    private fun recoverDownloadQueue() {
+        val prefs = getSharedPreferences("downloads", MODE_PRIVATE)
+        val saved = prefs.getStringSet("active_ids", emptySet()).orEmpty().toList()
+        saved.forEach { value ->
+            val id = value.toLongOrNull() ?: return@forEach
+            val cursor = downloadManager.query(DownloadManager.Query().setFilterById(id))
+            cursor?.use {
+                if (!it.moveToFirst()) return@use
+                when (it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))) {
+                    DownloadManager.STATUS_SUCCESSFUL -> downloadManager.getUriForDownloadedFile(id)?.let { uri -> completedInstallQueue.addLast(uri) }
+                    DownloadManager.STATUS_PENDING, DownloadManager.STATUS_RUNNING, DownloadManager.STATUS_PAUSED -> activeDownloadIds.add(id)
+                }
+            }
+        }
+        persistActiveDownloadIds()
+    }
+
+    private fun postUpdateNotification(title: String, detail: String, url: String) {
+        val channelId = "app_updates"
+        if (Build.VERSION.SDK_INT >= 26) {
+            val manager = getSystemService(NotificationManager::class.java)
+            manager.createNotificationChannel(NotificationChannel(channelId, "Pembaruan aplikasi", NotificationManager.IMPORTANCE_DEFAULT))
+        }
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+        val pending = PendingIntent.getActivity(this, url.hashCode(), intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val notification = NotificationCompat.Builder(this, channelId)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("Pembaruan tersedia · $title")
+            .setContentText(detail)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(detail))
+            .setContentIntent(pending)
+            .setAutoCancel(true)
+            .build()
+        try { NotificationManagerCompat.from(this).notify(url.hashCode(), notification) } catch (_: SecurityException) { }
+    }
+
+    @Deprecated("Permission callback for Android 13+")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_NOTIFICATION_PERMISSION && grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED) {
+            pendingUpdateNotice?.let { (title, detail, url) -> postUpdateNotification(title, detail, url) }
+            pendingUpdateNotice = null
+        }
+    }
+
     private fun openExternal(url: String) {
         try {
             val uri = Uri.parse(url)
@@ -337,5 +413,5 @@ class MainActivity : Activity() {
         super.onDestroy()
     }
 
-    companion object { private const val REQUEST_INSTALL_PERMISSION = 731 }
+    companion object { private const val REQUEST_INSTALL_PERMISSION = 731; private const val REQUEST_NOTIFICATION_PERMISSION = 732 }
 }
