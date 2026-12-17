@@ -21,12 +21,21 @@
     if(/office|note|task|productivity|manager|editor/.test(text)) return "Produktivitas";
     return "Lainnya";
   }
+  // Proyek aplikasi yang sudah dikenali tetap tampil meski belum punya APK Release.
+  const KNOWN_APPS = new Set([
+    "nsio","io-tools-dev14","vaira-ai","iocam","iocloud",
+    "robot-asisten-io","keyboard-io","iocontroll-tv","io-invitation-studio",
+    "memecioapp","masjid.io","rental-io","kiosk---io","h-p-i-o",
+    "masjid-by-hercules"
+  ]);
   function looksLikeAndroid(repo, releases){
     const assets=(releases||[]).flatMap(r=>r.assets||[]);
-    const hasApk=assets.some(a=>/\.apk$/i.test(a.name));
+    const hasApk=assets.some(a=>/\\.apk$/i.test(a.name));
     const topics=(repo.topics||[]).join(" ").toLowerCase();
     const text=[repo.name,repo.description].join(" ").toLowerCase();
-    return hasApk || /android|apk/.test(topics) || (/(android|app|mobile)/.test(text) && !repo.archived);
+    return hasApk || /android|apk/.test(topics) ||
+      KNOWN_APPS.has(repo.name.toLowerCase()) ||
+      (/(android|app|mobile)/.test(text) && !repo.archived);
   }
   async function inspectRepo(repo){
     let releases=[];
