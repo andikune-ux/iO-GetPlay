@@ -126,6 +126,17 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
+        fun getInstalledAppVersion(packageName: String): String {
+            if (!packageName.matches(Regex("^[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+$"))) return ""
+            return try {
+                @Suppress("DEPRECATION")
+                val info = packageManager.getPackageInfo(packageName, 0)
+                val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) info.longVersionCode else info.versionCode.toLong()
+                (info.versionName ?: "") + "|" + code
+            } catch (_: Exception) { "" }
+        }
+
+        @JavascriptInterface
         fun openExternal(url: String) {
             runOnUiThread { this@MainActivity.openExternal(url) }
         }
