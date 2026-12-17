@@ -180,7 +180,7 @@ class MainActivity : Activity() {
                         if (actual != null) {
                             checksumValid = actual.equals(expected, ignoreCase = true)
                             prefs.edit().putString("sha256_actual_$id", actual)
-                                .putBoolean("sha256_valid_$id", checksumValid).apply()
+                                .putBoolean("sha256_valid_$id", checksumValid == true).apply()
                         }
                     }
                     val progress = if (total > 0) (downloaded * 100L / total).toInt() else 0
