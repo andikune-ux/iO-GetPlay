@@ -25,7 +25,8 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var downloadManager: DownloadManager
     private lateinit var assetLoader: WebViewAssetLoader
-    private var lastDownloadId = -1L
+    private val activeDownloadIds = mutableSetOf<Long>()
+    private val completedInstallQueue = ArrayDeque<Uri>()
     private var pendingInstallUri: Uri? = null
     private var receiverRegistered = false
 
@@ -33,15 +34,22 @@ class MainActivity : Activity() {
         override fun onReceive(context: Context, intent: Intent) {
             if (intent.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
             val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
-            if (id != lastDownloadId) return
+            if (!activeDownloadIds.remove(id)) return
             val query = DownloadManager.Query().setFilterById(id)
             val cursor: Cursor? = downloadManager.query(query)
             cursor?.use {
                 if (it.moveToFirst()) {
                     val status = it.getInt(it.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
                     if (status == DownloadManager.STATUS_SUCCESSFUL) {
-                        pendingInstallUri = downloadManager.getUriForDownloadedFile(id)
-                        runOnUiThread { installDownloadedApk() }
+                        downloadManager.getUriForDownloadedFile(id)?.let { uri ->
+                            runOnUiThread {
+                                completedInstallQueue.addLast(uri)
+                                if (pendingInstallUri == null) {
+                                    pendingInstallUri = completedInstallQueue.removeFirstOrNull()
+                                    installDownloadedApk()
+                                }
+                            }
+                        }
                     } else if (status == DownloadManager.STATUS_FAILED) {
                         runOnUiThread { Toast.makeText(this@MainActivity, "Unduhan APK gagal. Coba lagi.", Toast.LENGTH_LONG).show() }
                     }
@@ -117,7 +125,7 @@ class MainActivity : Activity() {
                         .setAllowedOverMetered(true)
                         .setAllowedOverRoaming(false)
                         .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "iO GetPlay/$safeName")
-                    lastDownloadId = downloadManager.enqueue(request)
+                    activeDownloadIds.add(downloadManager.enqueue(request))
                     Toast.makeText(this@MainActivity, "Unduhan dimulai. Lihat notifikasi untuk progres.", Toast.LENGTH_LONG).show()
                 } catch (e: Exception) {
                     Toast.makeText(this@MainActivity, "Tidak dapat memulai unduhan: " + (e.message ?: "kesalahan"), Toast.LENGTH_LONG).show()
@@ -182,6 +190,10 @@ class MainActivity : Activity() {
             }
             startActivity(install)
             pendingInstallUri = null
+            if (completedInstallQueue.isNotEmpty()) {
+                pendingInstallUri = completedInstallQueue.removeFirst()
+                webView.post { installDownloadedApk() }
+            }
         } catch (e: Exception) {
             Toast.makeText(this, "Installer Android tidak dapat dibuka: " + (e.message ?: "kesalahan"), Toast.LENGTH_LONG).show()
         }
