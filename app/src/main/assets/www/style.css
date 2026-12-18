@@ -161,3 +161,9 @@ pre,code{max-width:100%;overflow-x:auto}
 .toast{bottom:calc(82px + var(--safe-bottom))}
 @media(min-width:900px){.bottom-nav{left:50%;right:auto;transform:translateX(-50%);width:min(520px,calc(100vw - 32px));border:1px solid var(--line);border-bottom:0;border-radius:18px 18px 0 0}.page{padding-bottom:calc(112px + var(--safe-bottom))!important}}
 @media(max-width:380px){.bottom-nav{padding-left:5px;padding-right:5px;gap:2px}.nav-item{font-size:9px}}
+
+
+/* Kartu katalog hanya menampilkan nama, versi, dan status instalasi. Deskripsi tetap tersedia di detail. */
+.app-card .app-description{display:none!important}
+.app-card .app-sub{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.app-card .install-state{display:block;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
