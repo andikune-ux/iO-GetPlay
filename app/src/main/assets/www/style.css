@@ -103,3 +103,15 @@ body.dark .similar-card{background:var(--surface)}
 @media(max-width:700px){.topbar{height:58px;padding:0 16px}.page{width:calc(100% - 30px);padding-bottom:calc(94px + var(--safe-bottom))}.welcome{min-height:174px;margin:12px 0 15px;padding:21px 18px;border-radius:20px}.welcome h1{font-size:30px}.hero-art{transform:scale(.88);transform-origin:center right;margin-right:-17px}.search-box{height:50px;border-radius:15px}.catalog-controls{margin-top:11px}.chips{margin-right:-15px;padding-right:15px}.section{margin-top:23px}.section-heading h2{font-size:18px}.app-grid{grid-template-columns:1fr;gap:8px}.app-card{min-height:82px;padding:11px 12px}.app-icon{width:49px;height:49px}.app-name{font-size:13px}.app-description{font-size:11px}.app-sub{font-size:10px}.featured-card{min-height:130px;padding:14px}.featured-icon{width:66px;height:66px}.bottom-nav{left:0;right:0;bottom:0;padding-left:8px;padding-right:8px}.nav-item{flex:1;min-width:0}.download-panel{bottom:calc(74px + var(--safe-bottom));max-height:38vh}.detail-hero{gap:14px}.detail-icon{width:76px;height:76px;border-radius:19px}.detail-title{font-size:21px}.detail-section{padding:17px 0}.updates-heading{align-items:flex-start}.updates-heading .text-button{white-space:nowrap}}
 @media(max-width:360px){.page{width:calc(100% - 26px)}.welcome{padding:19px 15px}.welcome h1{font-size:27px}.hero-art{width:82px;opacity:.75}.catalog-controls select{max-width:165px}.detail-title{font-size:19px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+
+/* Animasi UI yang ringan dan menghormati preferensi aksesibilitas */
+.page-enter{animation:page-enter .28s cubic-bezier(.2,.7,.2,1) both}
+@keyframes page-enter{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+.app-card,.update-card,.featured-card,.similar-card{animation:card-enter .32s cubic-bezier(.2,.7,.2,1) both}
+.app-card:nth-child(2n),.update-card:nth-child(2n){animation-delay:35ms}
+.app-card:nth-child(3n),.update-card:nth-child(3n){animation-delay:65ms}
+@keyframes card-enter{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+.button-spinner{display:inline-block;width:12px;height:12px;vertical-align:-2px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .65s linear infinite;margin-right:5px}
+button:disabled{opacity:.62;cursor:wait}
+@media(prefers-reduced-motion:reduce){.page-enter,.app-card,.update-card,.featured-card,.similar-card,.button-spinner{animation:none!important}*{scroll-behavior:auto!important;transition-duration:.01ms!important}}
