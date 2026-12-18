@@ -36,7 +36,7 @@
   function looksLikeApp(repo,releases){const assets=(releases||[]).flatMap(r=>r.assets||[]);const hasApk=assets.some(a=>/\.apk$/i.test(a.name));const topics=(repo.topics||[]).join(" ").toLowerCase();const text=[repo.name,repo.description].join(" ").toLowerCase();return hasApk||/android|apk/.test(topics)||KNOWN.has(repo.name.toLowerCase())||/(android|app|mobile)/.test(text);}
   async function findPackageName(repo){const branch=repo.default_branch||"main";for(const file of ["app/build.gradle.kts","app/build.gradle"]){try{const url="https://raw.githubusercontent.com/"+encodeURIComponent(repo.owner.login)+"/"+encodeURIComponent(repo.name)+"/"+encodeURIComponent(branch)+"/"+file;const response=await fetch(url);if(!response.ok)continue;const source=await response.text();const match=source.match(/applicationId\s*(?:=\s*)?["']([^"']+)["']/);if(match)return match[1];}catch(_){}}return "";}
   function normalizeAppName(value){
-    let name=String(value||"").trim().replace(/\.(apk|aab)$/i,"").replace(/\s+v?\d+(?:\.\d+){1,}(?:[-+][\w.-]+)?$/i,"").replace(/[-_]+/g," ").replace(/\s+/g," ").trim();
+    let name=String(value||"").trim().replace(/\.(apk|aab)$/i,"").replace(/\s+v?\.?\d+(?:\.\d+){1,}(?:[-+][\w.-]+)?$/i,"").replace(/[-_]+/g," ").replace(/\s+/g," ").trim();
     if(!name||/^(app|application|android app|release|debug|unsigned|build|apk|download|latest|universal)$/i.test(name))return "";
     if(/^(app|application)[ -](release|debug)$/i.test(name))return "";
     return name;
